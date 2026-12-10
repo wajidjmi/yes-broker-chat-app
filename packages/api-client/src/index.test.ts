@@ -34,4 +34,24 @@ describe('createApiClient', () => {
     expect(err).toBeInstanceOf(ApiError);
     expect(err).toMatchObject({ status: 400, message: 'Valid number daalo' });
   });
+
+  it('photo upload: FormData seedha jaata hai, Content-Type fetch khud lagata hai', async () => {
+    const fetch = vi.fn(async () => jsonResponse(201, { url: '/uploads/a.png' }));
+    const api = createApiClient({ baseUrl: 'http://api.test', getToken: () => 'tok', fetch });
+    const form = new FormData();
+    form.append('file', new Blob(['x']), 'a.png');
+
+    await expect(api.uploadMedia(form)).resolves.toEqual({ url: '/uploads/a.png' });
+    const [, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
+    expect(init.body).toBe(form);
+    expect(init.headers).toEqual({ Authorization: 'Bearer tok' });
+  });
+
+  it('listListings undefined filters URL mein nahi bhejta', async () => {
+    const fetch = vi.fn(async () => jsonResponse(200, { items: [], nextCursor: null }));
+    const api = createApiClient({ baseUrl: 'http://api.test', getToken: () => 'tok', fetch });
+    await api.listListings({ category: 'buy', city: undefined, cursor: 'abc' });
+    const [url] = fetch.mock.calls[0] as unknown as [string];
+    expect(url).toBe('http://api.test/v1/listings?category=buy&cursor=abc');
+  });
 });

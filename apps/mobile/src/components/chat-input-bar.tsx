@@ -32,7 +32,7 @@ export function ChatInputBar({ onSend, onTyping }: Props) {
         placeholderTextColor={colors.textMuted}
         multiline
         style={styles.input}
-        accessibilityLabel="Message likho"
+        accessibilityLabel="Type a message"
         // Web/desktop: Enter = send, Shift+Enter = nayi line
         onKeyPress={(e) => {
           const ev = e.nativeEvent as { key: string; shiftKey?: boolean };
@@ -47,7 +47,7 @@ export function ChatInputBar({ onSend, onTyping }: Props) {
         disabled={!canSend}
         style={({ pressed }) => [styles.send, { opacity: !canSend ? 0.5 : pressed ? 0.8 : 1 }]}
         accessibilityRole="button"
-        accessibilityLabel="Bhejo"
+        accessibilityLabel="Send"
         testID="send-button"
       >
         <Ionicons name="send" size={20} color={colors.headerText} />

@@ -37,7 +37,8 @@ function RootStack() {
       }}
     >
       <Stack.Protected guard={signedIn}>
-        <Stack.Screen name="index" options={{ title: 'Yes Broker' }} />
+        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="post" options={{ headerShown: false }} />
         <Stack.Screen name="new-chat" options={{ title: 'New chat' }} />
         <Stack.Screen name="chat/[id]" options={{ title: '' }} />
       </Stack.Protected>

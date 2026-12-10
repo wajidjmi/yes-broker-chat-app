@@ -23,17 +23,20 @@ Ek hi codebase se **Android, iPhone, Website** (aur baad mein Desktop) app banti
 
 ### Abhi kya bana hua hai (status)
 
-| Hissa                                      | Status       | Kahaan                                                   |
-| ------------------------------------------ | ------------ | -------------------------------------------------------- |
-| Monorepo, CI, lint, tests                  | ✅ Done      | root, `.github/workflows/ci.yml`                         |
-| Shared validation (property, chat)         | ✅ Done      | `packages/schemas`                                       |
-| Database schema (users, listings, chat)    | ✅ Done      | `packages/db`                                            |
-| OTP login (dev mode: 123456)               | ✅ Done      | `apps/api/src/auth`                                      |
-| Real-time 1:1 chat (ticks, typing, online) | ✅ Done      | `apps/chat-gateway`, `packages/chat-core`, `apps/mobile` |
-| UI design (5 screens final)                | ✅ Done      | Design canvas — link `docs/DECISIONS.md` mein            |
-| Listing post / search / map                | ⏳ Next      | Schema ready, API + screens baaki (design final)         |
-| Photos in chat, push notifications         | ⏳ Baaki     | —                                                        |
-| Website (Next.js), Desktop                 | ⏳ Baad mein | —                                                        |
+| Hissa                                       | Status       | Kahaan                                                      |
+| ------------------------------------------- | ------------ | ----------------------------------------------------------- |
+| Monorepo, CI, lint, tests                   | ✅ Done      | root, `.github/workflows/ci.yml`                            |
+| Shared validation (property, chat)          | ✅ Done      | `packages/schemas`                                          |
+| Database schema (users, listings, chat)     | ✅ Done      | `packages/db`                                               |
+| OTP login (dev mode: 123456)                | ✅ Done      | `apps/api/src/auth`                                         |
+| Real-time 1:1 chat (ticks, typing, online)  | ✅ Done      | `apps/chat-gateway`, `packages/chat-core`, `apps/mobile`    |
+| UI design (5 screens final)                 | ✅ Done      | Design canvas — link `docs/DECISIONS.md` mein               |
+| Home feed (design B) + bottom nav           | ✅ Done      | `apps/mobile/src/app/(tabs)`, `GET /v1/listings`            |
+| Property post wizard (design A) + photos    | ✅ Done      | `apps/mobile/src/app/post.tsx`, `/v1/listings`, `/v1/media` |
+| Listing pe "Chat" (poster se chat)          | ✅ Done      | `POST /v1/conversations { listingId }`                      |
+| Listing detail, Search, Profile screens     | ⏳ Next      | Design final (Listing B, Search A, Profile C)               |
+| Map pin, push notifications, photos in chat | ⏳ Baaki     | —                                                           |
+| Website (Next.js), Desktop                  | ⏳ Baad mein | —                                                           |
 
 Poora roadmap: `docs/PLAN.md`. Har decision ka "kyun": `docs/DECISIONS.md`.
 
@@ -174,16 +177,21 @@ gateway connect pe wahi token check karta hai.
 
 ### 5.4 `apps/api` — REST API (NestJS)
 
-| Method | Path                             | Kaam                                                        | Login chahiye |
-| ------ | -------------------------------- | ----------------------------------------------------------- | ------------- |
-| GET    | `/health`                        | Server + DB theek hai? (load balancer ke liye)              | Nahi          |
-| POST   | `/v1/auth/otp/request`           | OTP bhejo (dev mein console pe, code hamesha 123456)        | Nahi          |
-| POST   | `/v1/auth/otp/verify`            | OTP check → user banao/dhoondo → token do                   | Nahi          |
-| GET    | `/v1/me`                         | Mera profile                                                | Haan          |
-| PATCH  | `/v1/me`                         | Naam / role update                                          | Haan          |
-| GET    | `/v1/conversations`              | Meri chat list (last message, unread count, peer)           | Haan          |
-| POST   | `/v1/conversations`              | Phone number se chat shuru karo                             | Haan          |
-| GET    | `/v1/conversations/:id/messages` | Messages (`afterSeq` = sync, `beforeSeq` = purane, `limit`) | Haan (member) |
+| Method | Path                             | Kaam                                                                                           | Login chahiye |
+| ------ | -------------------------------- | ---------------------------------------------------------------------------------------------- | ------------- |
+| GET    | `/health`                        | Server + DB theek hai? (load balancer ke liye)                                                 | Nahi          |
+| POST   | `/v1/auth/otp/request`           | OTP bhejo (dev mein console pe, code hamesha 123456)                                           | Nahi          |
+| POST   | `/v1/auth/otp/verify`            | OTP check → user banao/dhoondo → token do                                                      | Nahi          |
+| GET    | `/v1/me`                         | Mera profile                                                                                   | Haan          |
+| PATCH  | `/v1/me`                         | Naam / role update                                                                             | Haan          |
+| GET    | `/v1/conversations`              | Meri chat list (last message, unread count, peer)                                              | Haan          |
+| POST   | `/v1/conversations`              | Chat shuru: `{ phone }` ya `{ listingId }` (listing ke poster se)                              | Haan          |
+| GET    | `/v1/conversations/:id/messages` | Messages (`afterSeq` = sync, `beforeSeq` = purane, `limit`)                                    | Haan (member) |
+| GET    | `/v1/listings`                   | Feed: `category`, `city`, `q` (search), `lat`+`lng` (paas mein, `radiusKm`), `cursor`, `limit` | Haan          |
+| POST   | `/v1/listings`                   | Property post (saare fields + `photos: [{ url }]`)                                             | Haan          |
+| GET    | `/v1/listings/:id`               | Ek listing ki poori detail                                                                     | Haan          |
+| POST   | `/v1/media`                      | Photo upload (multipart `file`) → `{ url: "/uploads/…" }`                                      | Haan          |
+| GET    | `/uploads/<file>`                | Upload hui photo (static)                                                                      | Nahi          |
 
 Important files:
 
@@ -192,6 +200,10 @@ Important files:
 - `src/auth/otp.provider.ts` — `OtpProvider` interface. Abhi `DevOtpProvider`. MSG91 lagana = sirf ek nayi class.
 - `src/auth/auth.guard.ts` — `Authorization: Bearer <token>` check.
 - `src/common/zod-validation.pipe.ts` — request body ko `packages/schemas` ke Zod schema se check karta hai.
+- `src/media/media.storage.ts` — `MediaStorage` interface; abhi `LocalDiskMediaStorage` (`apps/api/uploads/`,
+  env `UPLOAD_DIR`). S3 lagana = sirf nayi class. **Photo ke pehle bytes check** hote hain (JPG/PNG/WEBP) —
+  client ka bataya type bharose layak nahi, isliye `.jpg` naam ki text/script file reject.
+- `src/listings/listings.controller.ts` — feed / post / detail. DB logic `packages/db/src/repos/listings.ts` mein.
 
 ### 5.5 `apps/chat-gateway` — real-time server
 
@@ -220,7 +232,10 @@ src/
 +-- app/                     < har file ek screen (Expo Router)
 |   +-- _layout.tsx          Providers + Stack; logged in/out ke hisaab se screens (Stack.Protected)
 |   +-- login.tsx            Number → OTP → naam
-|   +-- index.tsx            Chat list (+ green button = new chat)
+|   +-- (tabs)/_layout.tsx   Neeche ka nav: Home · + (post) · Chats (unread badge)
+|   +-- (tabs)/index.tsx     Home B: location, search, Buy/Rent/Plot/Shop/PG, photo cards, Chat
+|   +-- (tabs)/chats.tsx     Chat list (+ chat button = number se nayi chat)
+|   +-- post.tsx             Post A: 5 step wizard (Type, Details, Price, Location, Photos)
 |   +-- new-chat.tsx         Number daal ke chat shuru
 |   +-- chat/[id].tsx        Chat screen
 +-- components/              < chhote reusable tukde
@@ -231,10 +246,16 @@ src/
 |   +-- chat-header-title.tsx  Naam + online / typing… / last seen
 |   +-- connection-banner.tsx  "Connecting…" jab net nahi
 |   +-- day-separator.tsx    "Today" / "Yesterday"
-|   +-- avatar.tsx, form.tsx
+|   +-- listing-card.tsx     Feed ka photo card (price, rate/sqft, BHK, area, floor, Chat)
+|   +-- category-row.tsx, choice-chips.tsx, step-progress.tsx, bottom-nav.tsx, city-picker.tsx
+|   +-- app-header.tsx, avatar.tsx, form.tsx (TextField, Primary/SecondaryButton, SwitchRow)
 +-- auth/auth-context.tsx    Login state, token save, API client
 +-- chat/chat-context.tsx    ChatClient start/stop, useChatState()
 +-- lib/format.ts            Time, date, naam, initials
++-- lib/post-draft.ts        Wizard ka data + har step ka validation (UI se alag, unit tested)
++-- lib/use-listings-feed.ts Feed: filters, pages (cursor), refresh — purana jawab late aaye to ignore
++-- lib/media.ts             Photo upload (web: File, phone: uri) + `/uploads/…` → poora link
++-- lib/places.ts            GPS location (+ phone pe address) aur city list
 +-- lib/token-storage.ts     Phone: SecureStore (encrypted). Web: sessionStorage (har tab alag user)
 +-- config.ts                API/Chat URL — Expo ke hostUri se Mac ka IP apne aap
 +-- theme.ts                 Saare rang aur spacing ek jagah
@@ -339,6 +360,32 @@ messages jaayenge. Fix: phone mein SQLite (expo-sqlite) mein save. Presence coun
 
 ---
 
+### 7.5 Property post ka safar (Post A wizard → Home B feed)
+
+```
+1. App: neeche "+" → post.tsx (5 step). Har "Next" pe lib/post-draft.ts → stepErrors():
+   draft → createListingSchema (wahi Zod rules jo server pe) → sirf is step ke fields ke errors
+   (Area khaali → "Enter the area", flat pe BHK nahi → "BHK is required for this property type")
+2. Price step: "= ₹1.85 Cr · ₹11,212 / sqft" turant (formatPrice + pricePerSqft, packages/schemas)
+3. Location: "Use my location" (expo-location; phone pe address bhi bhar deta hai) ya city chuno
+4. Photos: expo-image-picker → "Post listing":
+   a. Har photo POST /v1/media (FormData) → { url: "/uploads/<uuid>.jpg" }
+      (jo upload ho chuki, retry pe dobara nahi)
+   b. POST /v1/listings { ...fields, photos: [{ url }] }
+5. Server (repos/listings.ts → createListing): ek transaction mein listing + listing_media,
+   area_sqft aur price_per_sqft wahin bante hain, location PostGIS point
+6. Home pe wapas → feed refresh → GET /v1/listings (naye pehle, 20-20 karke cursor se)
+7. Doosra user card pe "Chat" → POST /v1/conversations { listingId } → us poster se chat
+   (listing chat se judi rehti hai; apni listing pe "Your listing", Chat nahi)
+```
+
+**Feed ke filters** (`FEED_CATEGORY_FILTERS`, `packages/schemas/src/listing-view.ts`): Buy = sale/resale ghar,
+Rent = rent/lease ghar, Plot = plot/agri land, Shop = shop/office/warehouse, PG = pg. Ek jagah define — app aur
+server ka matlab kabhi alag nahi.
+
+**Pagination:** offset nahi, **cursor** (`created_at` + `id`) — naye listings aate rahein to bhi page 2 mein
+repeat ya miss nahi hota.
+
 ## 8. App ka state kaise chalta hai
 
 ```
@@ -357,13 +404,13 @@ AuthProvider (login state + API client)
 
 ## 9. Testing — kya, kahaan, kyun
 
-| Level                 | Tool                                | Kahaan                                          | Kya check hota hai                                                                                                     |
-| --------------------- | ----------------------------------- | ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| Unit                  | Vitest                              | `packages/*/src/*.test.ts`                      | Validation rules, area conversion, chat engine (fake network)                                                          |
-| Component             | Jest + React Native Testing Library | `apps/mobile/src/**/*.test.tsx`                 | Bubble, ticks, input bar                                                                                               |
-| API                   | Vitest + Supertest                  | `apps/api/test`                                 | Health, auth, conversations, 403                                                                                       |
-| Integration (asli DB) | Testcontainers (Docker)             | `packages/db/test`, `apps/*/test/*.int.test.ts` | 20 messages ek saath → seq gap-free; retry → duplicate nahi; **2 gateway servers + Redis** ke beech delivery; presence |
-| E2E (asli browser)    | Playwright                          | `apps/mobile/e2e`                               | 2 users: login → chat → ✓✓ → blue → typing → reply → refresh                                                           |
+| Level                 | Tool                                | Kahaan                                          | Kya check hota hai                                                                                                                                                       |
+| --------------------- | ----------------------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Unit                  | Vitest                              | `packages/*/src/*.test.ts`                      | Validation rules, area conversion, chat engine (fake network)                                                                                                            |
+| Component             | Jest + React Native Testing Library | `apps/mobile/src/**/*.test.tsx`                 | Bubble, ticks, input bar                                                                                                                                                 |
+| API                   | Vitest + Supertest                  | `apps/api/test`                                 | Health, auth, conversations, 403                                                                                                                                         |
+| Integration (asli DB) | Testcontainers (Docker)             | `packages/db/test`, `apps/*/test/*.int.test.ts` | 20 messages ek saath → seq gap-free; retry → duplicate nahi; **2 gateway servers + Redis** ke beech delivery; presence                                                   |
+| E2E (asli browser)    | Playwright                          | `apps/mobile/e2e`                               | (1) 2 users: login → chat → ✓✓ → blue → typing → reply → refresh. (2) Broker wizard se post (galat input errors, photo upload) → feed → buyer "Chat" → broker ko message |
 
 **Kaise chalayein:** `pnpm test` · `pnpm test:integration` (Docker chahiye) · `pnpm test:e2e` (backend + web chalu).
 
@@ -413,7 +460,16 @@ Har layer apni jagah, har layer ka apna test — yahi **component-based + DRY** 
 - **iOS 26 header:** SDK 58 mein default transparent → humne `headerTransparent: false` lagaya.
 - **Web pe message bubble ka time overlap:** normal spaces collapse hote hain → non-breaking spaces (` `).
 - **Playwright + Expo web:** Stack purani screens DOM mein rakhta hai → `filter({ visible: true })`.
-- **Packages `dist/` se:** shared code badla → `pnpm build`.
+- **Packages `dist/` se:** shared code badla → `pnpm build`. (API `pnpm dev` sirf `apps/api` dekhta hai —
+  `packages/schemas` badla to `pnpm build` ke baad API restart karo.)
+- **App ka saara UI text English mein** (buttons, labels, errors, placeholders, permission popups, server ke error
+  messages jo app mein dikhte hain). Hinglish sirf docs aur comments mein.
+- **Zod cross-field rules (superRefine) tab chalte hain jab baaki fields sahi hon** — isliye wizard mein pehle
+  "Enter the area" dikhta hai, area bharne ke baad "BHK is required…".
+- **Photo upload:** web pe picker `asset.file` (File) deta hai, phone pe sirf `uri` → `lib/media.ts` dono sambhalta hai.
+  `reverseGeocodeAsync` web pe nahi chalta (sirf Android/iOS).
+- **Photos ka link** DB mein `/uploads/…` (relative) save hota hai, poora `http://<IP>:4000` nahi — Mac ka IP badle to
+  bhi purani photos chalein. App `resolveMediaUrl()` se API_URL lagati hai.
 
 ---
 
@@ -449,13 +505,12 @@ Har layer apni jagah, har layer ka apna test — yahi **component-based + DRY** 
 
 ## 14. Aage kya (next steps)
 
-1. Outbox ko phone mein save karna (expo-sqlite) — app band hone pe bhi pending messages bachein
-2. Chat mein photo + property card
-3. Phase 1: property post (saare fields + photos + map pin), feed, filters, "near me", listing detail —
-   final designs: Home B (photo cards), Search A (list + chips), Listing B (WhatsApp info style),
-   Post A (step-by-step wizard), Profile C (business dashboard)
-4. Push notifications (development build)
-5. Load testing (k6) — 1k → 10k → 50k connections
-6. Beta: 50 brokers
+1. **Listing detail (design B)** — card pe tap → poori details + photos + Chat/Call
+2. **Search (design A)** + **Profile (design C)** screens, bottom nav mein Search / Profile
+3. Outbox ko phone mein save karna (expo-sqlite) — app band hone pe bhi pending messages bachein
+4. Map pe exact pin (abhi GPS ya city center), chat mein photo + property card
+5. Push notifications (development build), photos S3 + CDN pe
+6. Load testing (k6) — 1k → 10k → 50k connections
+7. Beta: 50 brokers
 
 Detail: `docs/PLAN.md` section 7 (Roadmap).

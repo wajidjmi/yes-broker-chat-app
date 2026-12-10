@@ -11,9 +11,11 @@ export const envSchema = z
     JWT_SECRET: z.string().min(MIN_SECRET_LENGTH),
     /** dev = SMS nahi jaata, OTP hamesha 123456. Production mein MSG91 aayega. */
     OTP_PROVIDER: z.enum(['dev']).default('dev'),
+    /** Local photo storage (baad mein S3). Relative path = jahan se API chal rahi hai wahan se. */
+    UPLOAD_DIR: z.string().min(1).default('uploads'),
   })
   .refine((env) => !(env.NODE_ENV === 'production' && env.OTP_PROVIDER === 'dev'), {
-    message: 'Production mein dev OTP provider allowed nahi hai',
+    message: 'The dev OTP provider is not allowed in production',
     path: ['OTP_PROVIDER'],
   });
 

@@ -2,6 +2,10 @@ import type {
   AuthResponse,
   ChatMessage,
   ConversationSummary,
+  createListingSchema,
+  ListingDetail,
+  ListingsPage,
+  ListListingsQuery,
   ListMessagesQuery,
   PublicUser,
   startConversationSchema,
@@ -48,13 +52,15 @@ export function createApiClient({ baseUrl, getToken, fetch: fetchFn = fetch }: A
       if (v !== undefined) url.searchParams.set(k, String(v));
 
     const token = getToken();
+    // FormData (photo upload) pe Content-Type mat lagao — boundary ke saath fetch khud lagata hai
+    const isForm = typeof FormData !== 'undefined' && body instanceof FormData;
     const res = await fetchFn(url.toString(), {
       method,
       headers: {
-        ...(body !== undefined && { 'Content-Type': 'application/json' }),
+        ...(body !== undefined && !isForm && { 'Content-Type': 'application/json' }),
         ...(token && { Authorization: `Bearer ${token}` }),
       },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined ? undefined : isForm ? (body as FormData) : JSON.stringify(body),
     });
     const data = res.status === 204 ? undefined : await res.json().catch(() => undefined);
     if (!res.ok) throw new ApiError(res.status, data);
@@ -74,6 +80,14 @@ export function createApiClient({ baseUrl, getToken, fetch: fetchFn = fetch }: A
     listConversations: () => request<ConversationSummary[]>('GET', '/v1/conversations'),
     startConversation: (input: z.input<typeof startConversationSchema>) =>
       request<ConversationSummary>('POST', '/v1/conversations', input),
+    listListings: (query: Partial<ListListingsQuery> = {}) =>
+      request<ListingsPage>('GET', '/v1/listings', undefined, query),
+    getListing: (id: string) => request<ListingDetail>('GET', `/v1/listings/${id}`),
+    createListing: (input: z.input<typeof createListingSchema>) =>
+      request<ListingDetail>('POST', '/v1/listings', input),
+    /** FormData mein "file" field (photo). Returns `{ url: "/uploads/…" }` */
+    uploadMedia: (form: FormData) => request<{ url: string }>('POST', '/v1/media', form),
+
     listMessages: (conversationId: string, query: Partial<ListMessagesQuery> = {}) =>
       request<ChatMessage[]>(
         'GET',

@@ -45,7 +45,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
 
 export function useChatClient(): ChatClient {
   const client = useContext(ChatContext);
-  if (!client) throw new Error('Chat abhi start nahi hua');
+  if (!client) throw new Error('Chat client has not started yet');
   return client;
 }
 

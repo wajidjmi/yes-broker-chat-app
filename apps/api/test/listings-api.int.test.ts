@@ -1,0 +1,170 @@
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import type { CreateListingInput, ListingDetail, ListingsPage } from '@yes-broker/schemas';
+import { randomUUID } from 'node:crypto';
+import request from 'supertest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createTestApp, login, TINY_PNG, type TestUser } from './helpers';
+
+let app: NestExpressApplication;
+const http = () => request(app.getHttpServer());
+
+beforeAll(async () => {
+  app = await createTestApp();
+});
+
+afterAll(async () => {
+  await app?.close();
+});
+
+const listingBody = (city: string, photos: { url: string }[] = []): CreateListingInput => ({
+  listingType: 'sale',
+  propertyType: 'flat',
+  title: '3 BHK Flat in Sector 45',
+  bhk: 3,
+  area: { value: 1650, unit: 'sqft', kind: 'super_built_up' },
+  floor: 4,
+  totalFloors: 12,
+  price: 18_500_000,
+  location: {
+    lat: 28.4421,
+    lng: 77.0636,
+    address: 'Tower B, Sector 45',
+    locality: 'Sector 45',
+    city,
+    pincode: '122003',
+  },
+  photos,
+});
+
+async function postListing(user: TestUser, city = `ApiCity ${randomUUID().slice(0, 8)}`) {
+  const res = await http().post('/v1/listings').set(user.auth).send(listingBody(city)).expect(201);
+  return res.body as ListingDetail;
+}
+
+describe('POST /v1/media (photo upload)', () => {
+  it('PNG upload → /uploads/... link, aur woh link khulta hai', async () => {
+    const user = await login(app);
+    const res = await http()
+      .post('/v1/media')
+      .set(user.auth)
+      .attach('file', TINY_PNG, 'room.png')
+      .expect(201);
+    expect(res.body.url).toMatch(/^\/uploads\/[0-9a-f-]+\.png$/);
+
+    const img = await http().get(res.body.url).expect(200);
+    expect(img.headers['content-type']).toBe('image/png');
+    expect(img.headers['x-content-type-options']).toBe('nosniff');
+  });
+
+  it('photo ke naam pe text file reject (asli bytes check hote hain)', async () => {
+    const user = await login(app);
+    await http()
+      .post('/v1/media')
+      .set(user.auth)
+      .attach('file', Buffer.from('<script>alert(1)</script>'), {
+        filename: 'evil.jpg',
+        contentType: 'image/jpeg',
+      })
+      .expect(400);
+  });
+
+  it('bina file 400, bina login 401', async () => {
+    const user = await login(app);
+    await http().post('/v1/media').set(user.auth).expect(400);
+    await http().post('/v1/media').attach('file', TINY_PNG, 'a.png').expect(401);
+  });
+});
+
+describe('listings', () => {
+  it('post karo (photo ke saath) → feed mein aur detail mein dikhe', async () => {
+    const broker = await login(app);
+    await http()
+      .patch('/v1/me')
+      .set(broker.auth)
+      .send({ name: 'Ramesh Broker', role: 'broker' })
+      .expect(200);
+    const { body: photo } = await http()
+      .post('/v1/media')
+      .set(broker.auth)
+      .attach('file', TINY_PNG, 'a.png');
+    const city = `ApiCity ${randomUUID().slice(0, 8)}`;
+
+    const created = (
+      await http()
+        .post('/v1/listings')
+        .set(broker.auth)
+        .send(listingBody(city, [photo]))
+        .expect(201)
+    ).body as ListingDetail;
+    expect(created).toMatchObject({
+      pricePerSqft: 11212,
+      photoCount: 1,
+      postedBy: { name: 'Ramesh Broker', role: 'broker' },
+    });
+
+    const buyer = await login(app);
+    const feed = (
+      await http().get('/v1/listings').query({ city, category: 'buy' }).set(buyer.auth).expect(200)
+    ).body as ListingsPage;
+    expect(feed.items.map((l) => l.id)).toEqual([created.id]);
+    expect(feed.items[0]!.coverPhoto?.url).toBe(photo.url);
+
+    const detail = await http().get(`/v1/listings/${created.id}`).set(buyer.auth).expect(200);
+    expect(detail.body.address).toBe('Tower B, Sector 45');
+  });
+
+  it('galat data pe 400 aur field ka naam (plot mein BHK)', async () => {
+    const user = await login(app);
+    const res = await http()
+      .post('/v1/listings')
+      .set(user.auth)
+      .send({
+        ...listingBody('X City'),
+        propertyType: 'plot',
+        area: { value: 200, unit: 'gaj', kind: 'plot' },
+      })
+      .expect(400);
+    expect(res.body.issues.map((i: { path: string }) => i.path)).toEqual(
+      expect.arrayContaining(['bhk', 'floor']),
+    );
+  });
+
+  it('galat query (sirf lat) pe 400, na mili listing 404, bina login 401', async () => {
+    const user = await login(app);
+    await http().get('/v1/listings').query({ lat: 28.4 }).set(user.auth).expect(400);
+    await http().get(`/v1/listings/${randomUUID()}`).set(user.auth).expect(404);
+    await http().get('/v1/listings').expect(401);
+  });
+});
+
+describe('listing se chat', () => {
+  it('"Chat" dabao → poster se chat, listing ke saath', async () => {
+    const [broker, buyer] = [await login(app), await login(app)];
+    const listing = await postListing(broker);
+
+    const res = await http()
+      .post('/v1/conversations')
+      .set(buyer.auth)
+      .send({ listingId: listing.id })
+      .expect(201);
+    expect(res.body).toMatchObject({ listingId: listing.id, peers: [{ id: broker.user.id }] });
+
+    // Dobara dabao → wahi chat
+    const again = await http()
+      .post('/v1/conversations')
+      .set(buyer.auth)
+      .send({ listingId: listing.id })
+      .expect(201);
+    expect(again.body.id).toBe(res.body.id);
+  });
+
+  it('apni hi listing pe chat nahi', async () => {
+    const broker = await login(app);
+    const listing = await postListing(broker);
+    await http()
+      .post('/v1/conversations')
+      .set(broker.auth)
+      .send({ listingId: listing.id })
+      .expect(400);
+  });
+});

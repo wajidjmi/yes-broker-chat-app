@@ -4,10 +4,12 @@ import { ConversationsController } from './chat/conversations.controller';
 import { ConfigModule } from './config/config.module';
 import { DbModule } from './db/db.module';
 import { HealthController } from './health/health.controller';
+import { ListingsController } from './listings/listings.controller';
+import { MediaModule } from './media/media.module';
 import { MeController } from './users/me.controller';
 
 @Module({
-  imports: [ConfigModule, DbModule, AuthModule],
-  controllers: [HealthController, MeController, ConversationsController],
+  imports: [ConfigModule, DbModule, AuthModule, MediaModule],
+  controllers: [HealthController, MeController, ConversationsController, ListingsController],
 })
 export class AppModule {}

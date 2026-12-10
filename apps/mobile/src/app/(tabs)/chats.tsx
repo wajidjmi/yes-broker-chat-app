@@ -1,9 +1,10 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Stack, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useCallback } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useAuth, useSession } from '@/auth/auth-context';
 import { useChatState } from '@/chat/chat-context';
+import { AppHeader } from '@/components/app-header';
 import { ChatListItem } from '@/components/chat-list-item';
 import { ConnectionBanner } from '@/components/connection-banner';
 import { colors, spacing } from '@/theme';
@@ -18,19 +19,18 @@ export default function ChatsScreen() {
 
   return (
     <View style={styles.screen}>
-      <Stack.Screen
-        options={{
-          headerRight: () => (
-            <Pressable
-              onPress={signOut}
-              accessibilityRole="button"
-              accessibilityLabel="Logout"
-              hitSlop={12}
-            >
-              <Ionicons name="log-out-outline" size={24} color={colors.headerText} />
-            </Pressable>
-          ),
-        }}
+      <AppHeader
+        title="Chats"
+        right={
+          <Pressable
+            onPress={signOut}
+            accessibilityRole="button"
+            accessibilityLabel="Logout"
+            hitSlop={12}
+          >
+            <Ionicons name="log-out-outline" size={24} color={colors.headerText} />
+          </Pressable>
+        }
       />
       <ConnectionBanner state={connection} />
       <FlatList
@@ -47,9 +47,10 @@ export default function ChatsScreen() {
         ItemSeparatorComponent={() => <View style={styles.separator} />}
         ListEmptyComponent={
           <View style={styles.empty}>
-            <Text style={styles.emptyTitle}>Abhi koi chat nahi</Text>
+            <Text style={styles.emptyTitle}>No chats yet</Text>
             <Text style={styles.emptyText}>
-              Neeche + dabao aur kisi ka number daal ke chat shuru karo
+              Tap &quot;Chat&quot; on a listing, or use the chat button below to message a phone
+              number
             </Text>
           </View>
         }

@@ -35,7 +35,7 @@ describe('MessageBubble', () => {
     await render(
       <MessageBubble message={message({ seq: null })} isMine tick="failed" onRetry={onRetry} />,
     );
-    expect(screen.getByText(/tap karke dobara bhejo/)).toBeTruthy();
+    expect(screen.getByText(/tap to retry/)).toBeTruthy();
     await fireEvent.press(screen.getByText('Site visit kal 11 baje?'));
     expect(onRetry).toHaveBeenCalledWith(expect.objectContaining({ clientMsgId: 'cm1' }));
   });
