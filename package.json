@@ -17,10 +17,12 @@
     "db:up": "docker compose up -d",
     "db:down": "docker compose down",
     "db:generate": "pnpm --filter @yes-broker/db db:generate",
-    "db:migrate": "pnpm --filter @yes-broker/db db:migrate",
+    "db:migrate": "turbo run build --filter=@yes-broker/db && pnpm --filter @yes-broker/db db:migrate",
     "prepare": "husky",
-    "mobile": "pnpm --filter @yes-broker/mobile start",
-    "web": "pnpm --filter @yes-broker/mobile web"
+    "mobile": "turbo run build --filter=@yes-broker/mobile^... && pnpm --filter @yes-broker/mobile start",
+    "web": "turbo run build --filter=@yes-broker/mobile^... && pnpm --filter @yes-broker/mobile web",
+    "test:e2e": "pnpm --filter @yes-broker/mobile test:e2e",
+    "docs:pdf": "node scripts/md-to-pdf.mjs docs/KT.md docs/KT.pdf"
   },
   "devDependencies": {
     "@eslint/js": "catalog:",
@@ -28,6 +30,8 @@
     "globals": "catalog:",
     "husky": "catalog:",
     "lint-staged": "catalog:",
+    "marked": "catalog:",
+    "playwright": "catalog:",
     "prettier": "catalog:",
     "turbo": "catalog:",
     "typescript": "catalog:",
