@@ -21,7 +21,8 @@
     "prepare": "husky",
     "mobile": "turbo run build --filter=@yes-broker/mobile^... && pnpm --filter @yes-broker/mobile start",
     "web": "turbo run build --filter=@yes-broker/mobile^... && pnpm --filter @yes-broker/mobile web",
-    "test:e2e": "pnpm --filter @yes-broker/mobile test:e2e"
+    "test:e2e": "pnpm --filter @yes-broker/mobile test:e2e",
+    "docs:pdf": "node scripts/md-to-pdf.mjs docs/KT.md docs/KT.pdf"
   },
   "devDependencies": {
     "@eslint/js": "catalog:",
@@ -29,6 +30,8 @@
     "globals": "catalog:",
     "husky": "catalog:",
     "lint-staged": "catalog:",
+    "marked": "catalog:",
+    "playwright": "catalog:",
     "prettier": "catalog:",
     "turbo": "catalog:",
     "typescript": "catalog:",
