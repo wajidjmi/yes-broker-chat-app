@@ -212,6 +212,7 @@ Phir "Roz chalana" wale steps.
 | Profile            | Neeche **Profile** → apni listings (Live / Sold / Rented), har listing ke views + leads, **Mark sold / Mark rented / Make live again**, **Edit** profile (role, company), **Log out**                           |
 | Listing edit       | Profile mein listing ke neeche **Edit** (ya apni listing ki detail pe **Edit listing**) → wahi 5 step, pehle se bhara → kuch badlo → **Save changes**. Photos pe **Make cover** = woh pehli photo ban jaati hai |
 | Listing se chat    | Doosre user ki listing pe **Chat** → seedha us broker/owner se chat. Apni listing pe "Aapki listing" dikhta hai                                                                                                 |
+| Offline message    | Chat kholo → Wi-Fi band karo (ya API/gateway band) → message bhejo (🕓) → app band karke kholo → message abhi bhi 🕓 → net wapas → apne aap chala jaata hai (✓✓)                                                |
 
 ---
 

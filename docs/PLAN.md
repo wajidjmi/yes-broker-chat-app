@@ -2,7 +2,7 @@
 
 > **Status (2026-12-10):** Phase 0 (foundation) + local chat MVP ready — WhatsApp jaisi 1:1 chat local pe chal rahi hai.
 > Phase 1 ki 5 screens ban gayi (Home, Search, Listing detail, Post, Profile) + chat (2026-12-10).
-> Listing edit ban gaya. Agla: persistent outbox (pending messages app band hone pe bhi), phir deploy + push notifications.
+> Listing edit + pending messages (app band hone pe bhi bachte hain) ban gaye. Agla: deploy (beta brokers ke liye) + push notifications.
 >
 > **Ye doc zinda hai:** har feature ke saath section 7 (Roadmap) ke checkbox update hote hain
 > (`[x]` = done, `[~]` = aadha, `[ ]` = baaki). Kya bana aur kaise — `docs/KT.md` (PDF: `docs/KT.pdf`).
@@ -247,7 +247,7 @@ Ek machine se ~50-60k connections hi bante hain, isliye bade test ke liye 3-5 ma
 
 1. [x] Gateway + 1:1 text chat (2026-12-08, local)
 2. [x] Ticks, online/typing, last seen
-3. [~] Offline outbox + reconnect sync + gap fill — ho gaya, lekin outbox abhi memory mein (app band = pending messages gaye). Agla: expo-sqlite
+3. [x] Offline outbox + reconnect sync + gap fill; pending messages phone mein (SQLite / web localStorage) — app band karke kholo to bhi jaate hain (2026-12-10)
 4. [ ] Photo, listing card share (schema + DB ready, UI baaki)
 5. [ ] Push notifications (Expo Go mein limited — development build chahiye)
 6. [x] Chat integration tests (2 gateways + Redis) + browser E2E (Playwright)

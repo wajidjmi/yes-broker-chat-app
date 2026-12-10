@@ -228,6 +228,8 @@ laga ke har situation test hoti hai.
 - `src/client.ts` — `ChatClient`: send, outbox, retry, reconnect sync, receipts, typing, presence.
   UI isse `subscribe()` + `getState()` se judta hai (React ka `useSyncExternalStore`).
 - `src/messages.ts` — pure functions: message list mein daalna (bina duplicate), gap detect, **ticks nikalna**.
+- `src/outbox-store.ts` — `OutboxStore` interface (load / add / remove) + memory wala (tests). Pending messages
+  yahan save hote hain; app band karke kholo to `start()` unhe wapas screen pe daal ke bhejna shuru karta hai.
 - `src/transport.ts` — Socket.IO connection (reconnect + jitter settings). Interface hai — kal kuch aur lagana ho to
   sirf ye file.
 
@@ -263,6 +265,7 @@ src/
 |   +-- app-header.tsx, avatar.tsx, form.tsx (TextField, Primary/SecondaryButton, SwitchRow)
 +-- auth/auth-context.tsx    Login state, token save, API client
 +-- chat/chat-context.tsx    ChatClient start/stop, useChatState()
++-- chat/outbox-store.ts     Phone: pending messages SQLite (expo-sqlite) mein; outbox-store.web.ts = localStorage
 +-- lib/format.ts            Time, date, naam, initials
 +-- lib/post-draft.ts        Wizard ka data + har step ka validation; listingToDraft (edit), makeCover (unit tested)
 +-- lib/use-listings-feed.ts Feed: filters, pages (cursor), refresh — purana jawab late aaye to ignore
@@ -371,9 +374,11 @@ Ramesh "Site visit kal?" bhejta hai Suresh ko:
 | Blue tick peeche chala jaye               | DB mein `GREATEST` — seq sirf aage                          | `markReceipt()`                   |
 | Doosre ki chat padh le                    | Har event pe membership check, REST pe 403                  | `membersOf()`, controller         |
 
-**Abhi ki kami (pata hai, next mein):** Outbox **memory** mein hai — net nahi aur app hi band kar di to pending
-messages jaayenge. Fix: phone mein SQLite (expo-sqlite) mein save. Presence count server crash pe atak sakta hai
-(6 ghante mein expire) — baad mein heartbeat-based.
+**Pending messages app band hone pe bhi bachte hain:** har pending message phone mein (SQLite, web pe localStorage)
+save hota hai, server ack pe hatta hai. App dobara khule → wapas 🕓 dikhta hai aur usi `clientMsgId` se jaata hai,
+isliye agar pehle pahunch chuka tha to bhi duplicate nahi. Store kharab ho to chat memory se chalti rehti hai.
+
+**Abhi ki kami:** Presence count server crash pe atak sakta hai (6 ghante mein expire) — baad mein heartbeat-based.
 
 ---
 
@@ -421,13 +426,13 @@ AuthProvider (login state + API client)
 
 ## 9. Testing — kya, kahaan, kyun
 
-| Level                 | Tool                                | Kahaan                                          | Kya check hota hai                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| --------------------- | ----------------------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Unit                  | Vitest                              | `packages/*/src/*.test.ts`                      | Validation rules, area conversion, chat engine (fake network)                                                                                                                                                                                                                                                                                                                                                                         |
-| Component             | Jest + React Native Testing Library | `apps/mobile/src/**/*.test.tsx`                 | Bubble, ticks, input bar                                                                                                                                                                                                                                                                                                                                                                                                              |
-| API                   | Vitest + Supertest                  | `apps/api/test`                                 | Health, auth, conversations, 403                                                                                                                                                                                                                                                                                                                                                                                                      |
-| Integration (asli DB) | Testcontainers (Docker)             | `packages/db/test`, `apps/*/test/*.int.test.ts` | 20 messages ek saath → seq gap-free; retry → duplicate nahi; **2 gateway servers + Redis** ke beech delivery; presence                                                                                                                                                                                                                                                                                                                |
-| E2E (asli browser)    | Playwright                          | `apps/mobile/e2e`                               | (1) 2 users: login → chat → ✓✓ → blue → typing → reply → refresh. (2) Broker wizard se post (galat input errors, photo upload) → feed → buyer "Chat" → broker ko message (3) Search filters → detail → Chat; broker Profile mein views/leads → Mark sold → feed se gayab; buyer profile edit. Har page pe "nested button" HTML error guard (4) Broker Profile se listing edit (price, cover photo) → RERA bacha → buyer ko nayi price |
+| Level                 | Tool                                | Kahaan                                          | Kya check hota hai                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| --------------------- | ----------------------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Unit                  | Vitest                              | `packages/*/src/*.test.ts`                      | Validation rules, area conversion, chat engine (fake network)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| Component             | Jest + React Native Testing Library | `apps/mobile/src/**/*.test.tsx`                 | Bubble, ticks, input bar                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| API                   | Vitest + Supertest                  | `apps/api/test`                                 | Health, auth, conversations, 403                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| Integration (asli DB) | Testcontainers (Docker)             | `packages/db/test`, `apps/*/test/*.int.test.ts` | 20 messages ek saath → seq gap-free; retry → duplicate nahi; **2 gateway servers + Redis** ke beech delivery; presence                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| E2E (asli browser)    | Playwright                          | `apps/mobile/e2e`                               | (1) 2 users: login → chat → ✓✓ → blue → typing → reply → refresh. (2) Broker wizard se post (galat input errors, photo upload) → feed → buyer "Chat" → broker ko message (3) Search filters → detail → Chat; broker Profile mein views/leads → Mark sold → feed se gayab; buyer profile edit. Har page pe "nested button" HTML error guard (4) Chat server tak net nahi → message → page reload (app band) → message bacha → net aate hi ek hi baar pahuncha (5) Broker Profile se listing edit (price, cover photo) → RERA bacha → buyer ko nayi price |
 
 **Kaise chalayein:** `pnpm test` · `pnpm test:integration` (Docker chahiye) · `pnpm test:e2e` (backend + web chalu).
 
@@ -530,12 +535,11 @@ Har layer apni jagah, har layer ka apna test — yahi **component-based + DRY** 
 
 ## 14. Aage kya (next steps)
 
-1. Outbox ko phone mein save karna (expo-sqlite) — app band hone pe bhi pending messages bachein
+1. Deploy (beta brokers ke liye) + push notifications (development build), photos S3 + CDN pe
 2. Call button + number masking (privacy), "Report fake listing"
 3. Purani photos (edit mein hatai hui) disk se saaf karna — background job
 4. Map pe exact pin (abhi GPS ya city center), chat mein photo + property card
-5. Push notifications (development build), photos S3 + CDN pe
-6. Load testing (k6) — 1k → 10k → 50k connections
-7. Beta: 50 brokers
+5. Load testing (k6) — 1k → 10k → 50k connections
+6. Beta: 50 brokers
 
 Detail: `docs/PLAN.md` section 7 (Roadmap).
