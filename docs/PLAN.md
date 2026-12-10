@@ -1,7 +1,7 @@
 # 🏠 Yes Broker — Master Plan (App + Web + Desktop + Real-time Chat)
 
 > **Status (2026-12-10):** Phase 0 (foundation) + local chat MVP ready — WhatsApp jaisi 1:1 chat local pe chal rahi hai.
-> Agla: persistent outbox, chat mein photo/property card, phir Phase 1 (listings).
+> UI screens final ho gaye (design canvas link: DECISIONS.md). Agla: persistent outbox, phir Phase 1 (listings) inhi designs se.
 >
 > **Ye doc zinda hai:** har feature ke saath section 7 (Roadmap) ke checkbox update hote hain
 > (`[x]` = done, `[~]` = aadha, `[ ]` = baaki). Kya bana aur kaise — `docs/KT.md` (PDF: `docs/KT.pdf`).
@@ -227,7 +227,7 @@ Ek machine se ~50-60k connections hi bante hain, isliye bade test ke liye 3-5 ma
 ### Phase 0: Foundation (Week 1–2)
 
 1. [ ] MVP features final
-2. [ ] Figma screens: Home, Search, Listing detail, Post property, Chat list, Chat, Profile
+2. [x] Screens design (Figma ki jagah design canvas, 2026-12-10): Home B, Search A, Listing B, Post A, Profile C final — https://claude.ai/artifact/KVuExsHxvPRMP8DQrFvLQ7 (chat screens already bane hue)
 3. [x] DB schema — `packages/db` (users, listings + PostGIS, listing_media, conversations, members, messages)
 4. [x] Monorepo + CI + lint + tests setup (2026-12-08)
 5. [ ] Accounts (Section 8)
