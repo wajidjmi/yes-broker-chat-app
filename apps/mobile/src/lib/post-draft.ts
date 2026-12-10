@@ -9,6 +9,7 @@ import {
   type CreateListingInput,
   type Facing,
   type Furnishing,
+  type ListingDetail,
   type ListingPhotoInput,
   type ListingType,
   type PropertyType,
@@ -65,7 +66,26 @@ export interface PostDraft {
   photos: DraftPhoto[];
   title: string;
   description: string;
+  /**
+   * Edit pe: woh fields jo wizard mein nahi hain (possession, RERA, parking…) — jaise the waise wapas bhejo,
+   * warna save karte hi mit jaate.
+   */
+  extras: ListingExtras;
 }
+
+const EXTRA_FIELDS = [
+  'hasLift',
+  'possession',
+  'possessionDate',
+  'ownership',
+  'propertyAgeYears',
+  'reraNumber',
+  'parkingCount',
+  'availableFrom',
+  'preferredTenants',
+  'petsAllowed',
+] as const;
+export type ListingExtras = Partial<Pick<CreateListingInput, (typeof EXTRA_FIELDS)[number]>>;
 
 export const emptyDraft = (): PostDraft => ({
   listingType: null,
@@ -96,7 +116,65 @@ export const emptyDraft = (): PostDraft => ({
   photos: [],
   title: '',
   description: '',
+  extras: {},
 });
+
+const str = (n: number | null | undefined) => (n === null || n === undefined ? '' : String(n));
+
+/** Edit: server ki listing → wizard ka draft (photos pehle se "uploaded") */
+export function listingToDraft(l: ListingDetail): PostDraft {
+  const extras: Record<string, unknown> = {};
+  for (const f of EXTRA_FIELDS) if (l[f] !== null) extras[f] = l[f];
+  return {
+    listingType: l.listingType,
+    propertyType: l.propertyType,
+    bhk: l.bhk,
+    areaValue: str(l.areaValue),
+    areaUnit: l.areaUnit,
+    areaKind: l.areaKind,
+    plotLengthFt: str(l.plotDimensions?.lengthFt),
+    plotWidthFt: str(l.plotDimensions?.widthFt),
+    floor: str(l.floor),
+    totalFloors: str(l.totalFloors),
+    facing: l.facing,
+    roadWidthFt: str(l.roadWidthFt),
+    isCornerPlot: l.isCornerPlot,
+    furnishing: l.furnishing,
+    price: str(l.price),
+    isNegotiable: l.isNegotiable,
+    maintenanceMonthly: str(l.maintenanceMonthly),
+    securityDeposit: str(l.securityDeposit),
+    lat: l.location.lat,
+    lng: l.location.lng,
+    address: l.address,
+    locality: l.locality,
+    city: l.city,
+    pincode: l.pincode,
+    landmark: l.landmark ?? '',
+    photos: l.photos.map((p, i) => {
+      const uploaded = {
+        url: p.url,
+        ...(p.width && { width: p.width }),
+        ...(p.height && { height: p.height }),
+      };
+      return {
+        key: `saved-${i}-${p.url}`,
+        // image.uri relative (/uploads/…) — screen resolveMediaUrl se poora link banati hai
+        image: { uri: p.url, width: p.width ?? 0, height: p.height ?? 0 },
+        uploaded,
+      };
+    }),
+    title: l.title,
+    description: l.description ?? '',
+    extras: extras as ListingExtras,
+  };
+}
+
+/** Is photo ko cover (pehli) banao — baaki ka order same */
+export function makeCover(photos: DraftPhoto[], key: string): DraftPhoto[] {
+  const photo = photos.find((p) => p.key === key);
+  return photo ? [photo, ...photos.filter((p) => p.key !== key)] : photos;
+}
 
 export const MIN_PHOTOS = 1;
 
@@ -122,6 +200,7 @@ export function draftToInput(
   const width = parseNumber(draft.plotWidthFt);
 
   return {
+    ...draft.extras,
     listingType: draft.listingType as ListingType,
     propertyType: draft.propertyType as PropertyType,
     title: text(draft.title) ?? suggestedTitle(draft),

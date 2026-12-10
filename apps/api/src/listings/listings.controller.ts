@@ -9,6 +9,7 @@ import {
   Param,
   Patch,
   Post,
+  Put,
   Query,
   UseGuards,
 } from '@nestjs/common';
@@ -18,6 +19,7 @@ import {
   getListing,
   listListings,
   recordListingView,
+  updateListing,
   updateListingStatus,
   type Database,
 } from '@yes-broker/db';
@@ -69,6 +71,19 @@ export class ListingsController {
     // Doosre user ne dekha → views +1 (Profile C mein dikhta hai)
     await recordListingView(this.db, id, me.sub);
     return listing;
+  }
+
+  /** Apni listing edit — poora form dobara (POST wali hi validation), photos nayi list */
+  @Put(':id')
+  async update(
+    @CurrentUser() me: AccessTokenClaims,
+    @Param('id', uuidPipe) id: string,
+    @Body(new ZodValidationPipe(createListingSchema)) body: CreateListing,
+  ): Promise<ListingDetail> {
+    const result = await updateListing(this.db, me.sub, id, body);
+    if (result.ok) return result.listing;
+    if (result.reason === 'not_found') throw new NotFoundException('Listing not found');
+    throw new ForbiddenException('You can only edit your own listings');
   }
 
   /** Sold / Rented / wapas Live — sirf apni listing */

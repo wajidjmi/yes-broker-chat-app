@@ -195,23 +195,24 @@ Phir "Roz chalana" wale steps.
 
 ## Kya-kya try kar sakte ho (abhi ke features)
 
-| Feature            | Kaise test karein                                                                                                                                                                     |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Real-time message  | Do tab/phone, ek se bhejo — doosre pe turant                                                                                                                                          |
-| Ticks ✓ ✓✓ blue    | Bhejo → doosra user chat kholega to blue                                                                                                                                              |
-| "typing…"          | Ek taraf type karo (bhejo mat) — doosre ke header mein "typing…"                                                                                                                      |
-| Online / last seen | Ek tab band karo — doosre mein "last seen today at …"                                                                                                                                 |
-| Net jaane pe       | Terminal 1 mein `Ctrl+C` → app mein "Connecting…" → message bhejo (🕓) → `pnpm dev` → apne aap chala jaata hai                                                                        |
-| Unread badge       | Chat list pe raho, doosra message bheje — green number dikhega                                                                                                                        |
-| Purani chat        | Page refresh karo — saari chat server se wapas                                                                                                                                        |
-| Property post      | Neeche **+** → 5 step (**Next** / **Back**). Galat bharo (jaise area khaali) → error ("Enter the area"); price daalte hi "= ₹1.85 Cr · ₹11,212 / sqft"                                |
-| Photos             | Photos step → Add → 1–20 photos; pehli = cover. Feed card pe dikhegi                                                                                                                  |
-| Home feed          | Buy / Rent / Plot / Shop / PG dabao (dobara dabao = hatao), search box mein area/title, upar location → city / "Mere paas"                                                            |
-| Listing detail     | Kisi bhi card pe tap → photos (tap = full screen), price, Chat · Map · Share, saari details, address                                                                                  |
-| Search             | Neeche **Search** → text + **Filters** (Buy/Rent/PG, type, BHK, budget, area, posted by, ready to move, sort) → "N properties found"; chip pe ✕ = filter hatao                        |
-| Profile            | Neeche **Profile** → apni listings (Live / Sold / Rented), har listing ke views + leads, **Mark sold / Mark rented / Make live again**, **Edit** profile (role, company), **Log out** |
-| Listing se chat    | Doosre user ki listing pe **Chat** → seedha us broker/owner se chat. Apni listing pe "Aapki listing" dikhta hai                                                                       |
-| Offline message    | Chat kholo → Wi-Fi band karo (ya API/gateway band) → message bhejo (🕓) → app band karke kholo → message abhi bhi 🕓 → net wapas → apne aap chala jaata hai (✓✓)                      |
+| Feature            | Kaise test karein                                                                                                                                                                                               |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Real-time message  | Do tab/phone, ek se bhejo — doosre pe turant                                                                                                                                                                    |
+| Ticks ✓ ✓✓ blue    | Bhejo → doosra user chat kholega to blue                                                                                                                                                                        |
+| "typing…"          | Ek taraf type karo (bhejo mat) — doosre ke header mein "typing…"                                                                                                                                                |
+| Online / last seen | Ek tab band karo — doosre mein "last seen today at …"                                                                                                                                                           |
+| Net jaane pe       | Terminal 1 mein `Ctrl+C` → app mein "Connecting…" → message bhejo (🕓) → `pnpm dev` → apne aap chala jaata hai                                                                                                  |
+| Unread badge       | Chat list pe raho, doosra message bheje — green number dikhega                                                                                                                                                  |
+| Purani chat        | Page refresh karo — saari chat server se wapas                                                                                                                                                                  |
+| Property post      | Neeche **+** → 5 step (**Next** / **Back**). Galat bharo (jaise area khaali) → error ("Enter the area"); price daalte hi "= ₹1.85 Cr · ₹11,212 / sqft"                                                          |
+| Photos             | Photos step → Add → 1–20 photos; pehli = cover. Feed card pe dikhegi                                                                                                                                            |
+| Home feed          | Buy / Rent / Plot / Shop / PG dabao (dobara dabao = hatao), search box mein area/title, upar location → city / "Mere paas"                                                                                      |
+| Listing detail     | Kisi bhi card pe tap → photos (tap = full screen), price, Chat · Map · Share, saari details, address                                                                                                            |
+| Search             | Neeche **Search** → text + **Filters** (Buy/Rent/PG, type, BHK, budget, area, posted by, ready to move, sort) → "N properties found"; chip pe ✕ = filter hatao                                                  |
+| Profile            | Neeche **Profile** → apni listings (Live / Sold / Rented), har listing ke views + leads, **Mark sold / Mark rented / Make live again**, **Edit** profile (role, company), **Log out**                           |
+| Listing edit       | Profile mein listing ke neeche **Edit** (ya apni listing ki detail pe **Edit listing**) → wahi 5 step, pehle se bhara → kuch badlo → **Save changes**. Photos pe **Make cover** = woh pehli photo ban jaati hai |
+| Listing se chat    | Doosre user ki listing pe **Chat** → seedha us broker/owner se chat. Apni listing pe "Aapki listing" dikhta hai                                                                                                 |
+| Offline message    | Chat kholo → Wi-Fi band karo (ya API/gateway band) → message bhejo (🕓) → app band karke kholo → message abhi bhi 🕓 → net wapas → apne aap chala jaata hai (✓✓)                                                |
 
 ---
 

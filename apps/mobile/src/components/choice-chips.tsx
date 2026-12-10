@@ -20,7 +20,7 @@ function Chip({ label, selected, onPress, role, columns }: ChipProps) {
     <Pressable
       onPress={onPress}
       accessibilityRole={role}
-      accessibilityState={role === 'radio' ? { selected } : { checked: selected }}
+      aria-checked={selected}
       accessibilityLabel={label}
       style={[
         styles.chip,

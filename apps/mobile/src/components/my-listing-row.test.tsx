@@ -32,14 +32,16 @@ const listing = (o: Partial<MyListing> = {}): MyListing => ({
 });
 
 describe('MyListingRow', () => {
-  it('status, views/leads (singular/plural), sale pe "Mark sold"', async () => {
+  it('status, views/leads (singular/plural), sale pe "Mark sold", Edit', async () => {
     const onSetStatus = jest.fn();
+    const onEdit = jest.fn();
     await render(
       <MyListingRow
         listing={listing()}
         busy={false}
         onOpen={jest.fn()}
         onSetStatus={onSetStatus}
+        onEdit={onEdit}
       />,
     );
     expect(screen.getByText('● Live')).toBeTruthy();
@@ -47,6 +49,8 @@ describe('MyListingRow', () => {
     expect(screen.getByText('3 leads')).toBeTruthy();
     await fireEvent.press(screen.getByText('Mark sold'));
     expect(onSetStatus).toHaveBeenCalledWith(expect.objectContaining({ id: 'l1' }), 'sold');
+    await fireEvent.press(screen.getByText('Edit'));
+    expect(onEdit).toHaveBeenCalledWith(expect.objectContaining({ id: 'l1' }));
   });
 
   it('rent pe "Mark rented"', async () => {
@@ -56,6 +60,7 @@ describe('MyListingRow', () => {
         busy={false}
         onOpen={jest.fn()}
         onSetStatus={jest.fn()}
+        onEdit={jest.fn()}
       />,
     );
     expect(screen.getByText('Mark rented')).toBeTruthy();
@@ -69,9 +74,11 @@ describe('MyListingRow', () => {
         busy={false}
         onOpen={jest.fn()}
         onSetStatus={onSetStatus}
+        onEdit={jest.fn()}
       />,
     );
     expect(screen.getByText('● Sold')).toBeTruthy();
+    expect(screen.queryByText('Edit')).toBeNull();
     await fireEvent.press(screen.getByText('Make live again'));
     expect(onSetStatus).toHaveBeenCalledWith(expect.anything(), 'active');
   });
