@@ -47,7 +47,8 @@
         {
           "locationWhenInUsePermission": "Yes Broker uses your location to set property locations and show listings near you."
         }
-      ]
+      ],
+      "expo-sqlite"
     ],
     "experiments": {
       "typedRoutes": true,

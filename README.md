@@ -211,6 +211,7 @@ Phir "Roz chalana" wale steps.
 | Search             | Neeche **Search** → text + **Filters** (Buy/Rent/PG, type, BHK, budget, area, posted by, ready to move, sort) → "N properties found"; chip pe ✕ = filter hatao                        |
 | Profile            | Neeche **Profile** → apni listings (Live / Sold / Rented), har listing ke views + leads, **Mark sold / Mark rented / Make live again**, **Edit** profile (role, company), **Log out** |
 | Listing se chat    | Doosre user ki listing pe **Chat** → seedha us broker/owner se chat. Apni listing pe "Aapki listing" dikhta hai                                                                       |
+| Offline message    | Chat kholo → Wi-Fi band karo (ya API/gateway band) → message bhejo (🕓) → app band karke kholo → message abhi bhi 🕓 → net wapas → apne aap chala jaata hai (✓✓)                      |
 
 ---
 

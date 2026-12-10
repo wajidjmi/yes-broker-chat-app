@@ -21,4 +21,4 @@
 - Mobile = Expo SDK 58 (`apps/mobile/AGENTS.md`: check versioned Expo docs, don't trust memory). Use `pnpm expo install`. RNTL 14: `await render(...)` and `await fireEvent...`.
 - Local run: `pnpm dev` (API :4000 + gateway :4001) + `pnpm mobile`/`pnpm web`. Dev OTP = 123456. App derives host from Expo `hostUri`.
 - Web E2E: `pnpm --filter @yes-broker/mobile test:e2e` (needs backend + web running). Stack keeps old screens in DOM → filter `{ visible: true }`.
-- Chat seq/idempotency logic lives in `packages/db/src/repos/chat.ts` (`appendMessage` locks the conversation row). Client engine: `packages/chat-core`.
+- Chat seq/idempotency logic lives in `packages/db/src/repos/chat.ts` (`appendMessage` locks the conversation row). Client engine: `packages/chat-core`; pending messages persist via its `OutboxStore` (app: `src/chat/outbox-store.ts` SQLite, `.web.ts` localStorage).

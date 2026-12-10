@@ -11,6 +11,7 @@ import {
 import { AppState } from 'react-native';
 import { useAuth } from '@/auth/auth-context';
 import { CHAT_URL } from '@/config';
+import { createOutboxStore } from './outbox-store';
 
 const ChatContext = createContext<ChatClient | null>(null);
 
@@ -28,6 +29,8 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       api,
       transport: createSocketIoTransport(CHAT_URL, () => token),
       generateId: () => Crypto.randomUUID(),
+      // Pending messages phone mein save — app band karke kholo to bhi chale jaate hain
+      outboxStore: createOutboxStore(userId),
     });
     chat.start();
     setClient(chat);
