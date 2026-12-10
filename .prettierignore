@@ -1,0 +1,7 @@
+dist
+coverage
+pnpm-lock.yaml
+packages/db/migrations
+apps/mobile/.expo
+apps/mobile/e2e/.results
+apps/mobile/assets

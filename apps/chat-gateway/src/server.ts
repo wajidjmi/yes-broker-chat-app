@@ -1,0 +1,206 @@
+import type { Server as HttpServer } from 'node:http';
+import type { TokenService } from '@yes-broker/auth';
+import {
+  appendMessage,
+  findLastSeen,
+  getMemberIds,
+  getPeerIds,
+  markReceipt,
+  touchLastSeen,
+  type Database,
+} from '@yes-broker/db';
+import {
+  presenceQuerySchema,
+  receiptSchema,
+  sendMessageSchema,
+  typingSchema,
+  type AckError,
+  type ClientToServerEvents,
+  type PresenceUpdate,
+  type ServerToClientEvents,
+} from '@yes-broker/schemas';
+import { Server, type Socket } from 'socket.io';
+import type { PresenceStore } from './presence';
+
+interface SocketData {
+  userId: string;
+}
+
+export type ChatIo = Server<
+  ClientToServerEvents,
+  ServerToClientEvents,
+  Record<string, never>,
+  SocketData
+>;
+type ChatSocket = Socket<
+  ClientToServerEvents,
+  ServerToClientEvents,
+  Record<string, never>,
+  SocketData
+>;
+
+export interface ChatServerDeps {
+  db: Database;
+  tokens: TokenService;
+  presence: PresenceStore;
+  /** Kai gateway servers ke beech messages pahunchane ke liye (Redis adapter) */
+  adapter?: Parameters<ChatIo['adapter']>[0];
+  logger?: Pick<Console, 'error' | 'info'>;
+}
+
+/** Har user ka ek "room" — uske saare devices isme hote hain, chahe kisi bhi server pe connected hon */
+export const userRoom = (userId: string) => `user:${userId}`;
+
+const fail = (code: AckError['code'], message: string): AckError => ({ ok: false, code, message });
+
+export interface ChatServer {
+  io: ChatIo;
+  /** Naye connections band, saare sockets disconnect, aur chal rahe handlers (last seen etc.) poore hone tak wait */
+  close(): Promise<void>;
+}
+
+export function createChatServer(httpServer: HttpServer, deps: ChatServerDeps): ChatServer {
+  const { db, tokens, presence, logger = console } = deps;
+  const inFlight = new Set<Promise<void>>();
+
+  const io: ChatIo = new Server(httpServer, {
+    // Sirf WebSocket: load balancer pe sticky sessions ki zaroorat nahi
+    transports: ['websocket'],
+    cors: { origin: true },
+    pingInterval: 25_000,
+    pingTimeout: 20_000,
+  });
+  if (deps.adapter) io.adapter(deps.adapter);
+
+  io.use(async (socket, next) => {
+    try {
+      const claims = await tokens.verify(String(socket.handshake.auth?.token ?? ''));
+      socket.data.userId = claims.sub;
+      next();
+    } catch {
+      next(new Error('unauthorized'));
+    }
+  });
+
+  async function broadcastPresence(userId: string, update: PresenceUpdate) {
+    const peers = await getPeerIds(db, userId);
+    if (peers.length) io.to(peers.map(userRoom)).emit('presence', update);
+  }
+
+  io.on('connection', (socket: ChatSocket) => {
+    const userId = socket.data.userId;
+    // Direct chat ke members badalte nahi — har typing/receipt pe DB query na ho
+    const memberCache = new Map<string, string[]>();
+    const membersOf = async (conversationId: string) => {
+      let members = memberCache.get(conversationId);
+      if (!members) {
+        members = await getMemberIds(db, conversationId);
+        if (members.includes(userId)) memberCache.set(conversationId, members);
+      }
+      return members.includes(userId) ? members : undefined;
+    };
+    const othersIn = (members: string[]) => members.filter((m) => m !== userId).map(userRoom);
+
+    /** Handler ka error poore server ko na giraye */
+    const safe =
+      <A extends unknown[]>(name: string, fn: (...args: A) => Promise<void>) =>
+      (...args: A) => {
+        const task = fn(...args).catch((err) => logger.error(`[chat] ${name} failed`, err));
+        inFlight.add(task);
+        void task.finally(() => inFlight.delete(task));
+      };
+
+    // Handlers pehle register karo — connect ka async kaam baad mein, taaki koi event miss na ho
+    socket.on(
+      'message:send',
+      safe('message:send', async (raw, ack) => {
+        if (typeof ack !== 'function') return;
+        const parsed = sendMessageSchema.safeParse(raw);
+        if (!parsed.success)
+          return ack(fail('invalid', parsed.error.issues[0]?.message ?? 'Invalid'));
+
+        const members = await membersOf(parsed.data.conversationId);
+        if (!members) return ack(fail('forbidden', 'Is chat ke member nahi ho'));
+
+        try {
+          const { message, duplicate } = await appendMessage(db, userId, parsed.data);
+          ack({ ok: true, message });
+          // Retry wala duplicate dobara broadcast nahi hota — receiver sync se le lega
+          if (!duplicate) io.to(members.map(userRoom)).emit('message:new', message);
+        } catch (err) {
+          ack(fail('internal', 'Message save nahi hua, dobara bhejo'));
+          throw err;
+        }
+      }),
+    );
+
+    socket.on(
+      'receipt',
+      safe('receipt', async (raw) => {
+        const parsed = receiptSchema.safeParse(raw);
+        if (!parsed.success) return;
+        const members = await membersOf(parsed.data.conversationId);
+        if (!members) return;
+        const update = await markReceipt(db, { ...parsed.data, userId });
+        if (update) io.to(othersIn(members)).emit('receipt:update', update);
+      }),
+    );
+
+    socket.on(
+      'typing',
+      safe('typing', async (raw) => {
+        const parsed = typingSchema.safeParse(raw);
+        if (!parsed.success) return;
+        const members = await membersOf(parsed.data.conversationId);
+        if (members) io.to(othersIn(members)).emit('typing', { ...parsed.data, userId });
+      }),
+    );
+
+    socket.on(
+      'presence:query',
+      safe('presence:query', async (raw, ack) => {
+        if (typeof ack !== 'function') return;
+        const parsed = presenceQuerySchema.safeParse(raw);
+        if (!parsed.success) return ack(fail('invalid', 'Invalid user ids'));
+        const ids = parsed.data.userIds;
+        const [online, rows] = await Promise.all([
+          presence.onlineUserIds(ids),
+          findLastSeen(db, ids),
+        ]);
+        ack({
+          ok: true,
+          presence: rows.map((r) => ({
+            userId: r.id,
+            online: online.has(r.id),
+            lastSeenAt: online.has(r.id) ? null : (r.lastSeenAt?.toISOString() ?? null),
+          })),
+        });
+      }),
+    );
+
+    socket.on(
+      'disconnect',
+      safe('disconnect', async () => {
+        if (!(await presence.disconnect(userId))) return;
+        const at = new Date();
+        await touchLastSeen(db, userId, at);
+        await broadcastPresence(userId, { userId, online: false, lastSeenAt: at.toISOString() });
+      }),
+    );
+
+    void socket.join(userRoom(userId));
+    safe('connect', async () => {
+      if (await presence.connect(userId)) {
+        await broadcastPresence(userId, { userId, online: true, lastSeenAt: null });
+      }
+    })();
+  });
+
+  return {
+    io,
+    async close() {
+      await io.close();
+      while (inFlight.size) await Promise.allSettled([...inFlight]);
+    },
+  };
+}

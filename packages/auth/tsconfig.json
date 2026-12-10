@@ -1,0 +1,4 @@
+{
+  "extends": "@yes-broker/config/tsconfig.base.json",
+  "include": ["src"]
+}

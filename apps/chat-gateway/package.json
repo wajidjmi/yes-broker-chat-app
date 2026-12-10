@@ -1,0 +1,33 @@
+{
+  "name": "@yes-broker/chat-gateway",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Real-time chat server (Socket.IO + Redis). Sirf connections sambhalta hai — scale ke liye N copies chala sakte ho.",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "dev": "tsx watch src/main.ts",
+    "start": "node dist/main.js",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:integration": "vitest run --config vitest.int.config.ts"
+  },
+  "dependencies": {
+    "@socket.io/redis-adapter": "catalog:",
+    "@yes-broker/auth": "workspace:*",
+    "@yes-broker/db": "workspace:*",
+    "@yes-broker/schemas": "workspace:*",
+    "ioredis": "catalog:",
+    "socket.io": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@testcontainers/postgresql": "catalog:",
+    "@testcontainers/redis": "catalog:",
+    "@types/node": "catalog:",
+    "@yes-broker/config": "workspace:*",
+    "socket.io-client": "catalog:",
+    "tsx": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

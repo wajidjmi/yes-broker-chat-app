@@ -1,0 +1,25 @@
+{
+  "name": "@yes-broker/schemas",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Shared enums, Zod validation schemas aur types — app, web, backend sab yahi use karte hain",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "@yes-broker/config": "workspace:*",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

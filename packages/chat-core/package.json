@@ -1,0 +1,26 @@
+{
+  "name": "@yes-broker/chat-core",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Client-side chat engine: optimistic send, outbox + retry, reconnect sync, gap fill, ticks. UI-free — mobile/web/desktop share karte hain.",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@yes-broker/api-client": "workspace:*",
+    "@yes-broker/schemas": "workspace:*",
+    "socket.io-client": "catalog:"
+  },
+  "devDependencies": {
+    "@yes-broker/config": "workspace:*",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}
