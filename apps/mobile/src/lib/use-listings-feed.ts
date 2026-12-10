@@ -2,12 +2,13 @@ import { ApiError, type ApiClient } from '@yes-broker/api-client';
 import type { ListingCard, ListListingsQuery } from '@yes-broker/schemas';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-export type FeedFilters = Partial<
-  Pick<ListListingsQuery, 'category' | 'city' | 'q' | 'lat' | 'lng'>
->;
+/** Home aur Search dono — cursor/limit hook khud sambhalta hai */
+export type FeedFilters = Partial<Omit<ListListingsQuery, 'cursor' | 'limit' | 'radiusKm'>>;
 
 interface FeedState {
   items: ListingCard[];
+  /** Kitni mili (pehle page se) */
+  total: number | null;
   nextCursor: string | null;
   loading: boolean;
   refreshing: boolean;
@@ -17,6 +18,7 @@ interface FeedState {
 
 const initial: FeedState = {
   items: [],
+  total: null,
   nextCursor: null,
   loading: true,
   refreshing: false,
@@ -42,13 +44,14 @@ export function useListingsFeed(api: Pick<ApiClient, 'listListings'>, filters: F
         refreshing: mode === 'refresh',
         loadingMore: mode === 'more',
         error: null,
-        ...(mode === 'first' && { items: [], nextCursor: null }),
+        ...(mode === 'first' && { items: [], nextCursor: null, total: null }),
       }));
       try {
         const page = await api.listListings({ ...JSON.parse(key), ...(cursor && { cursor }) });
         if (id !== requestId.current) return;
         setState((s) => ({
           items: mode === 'more' ? [...s.items, ...page.items] : page.items,
+          total: mode === 'more' ? s.total : page.total,
           nextCursor: page.nextCursor,
           loading: false,
           refreshing: false,

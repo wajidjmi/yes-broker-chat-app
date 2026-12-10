@@ -4,7 +4,8 @@ Real estate leads + WhatsApp jaisi real-time chat — brokers, owners aur buyers
 Ek hi code se **Android, iPhone, Website** (aur baad mein Desktop) app.
 
 > **Abhi kya chal raha hai (status):** Local trial. Login (OTP), **property post karna** (5 step, photos ke saath),
-> **Home feed** (photo cards, Buy/Rent/Plot/Shop/PG, search, city / "mere paas") aur listing pe **Chat** —
+> **Home feed** (photo cards, Buy/Rent/Plot/Shop/PG, search, city / "mere paas"), **Listing detail**, **Search**
+> (filters + sort), **Profile / My business** (views, leads, Mark sold) aur listing pe **Chat** —
 > WhatsApp jaisi real-time chat (✓ / ✓✓ / blue ticks, "typing…", online / last seen).
 > Sab kuch aapke apne computer pe chalta hai — **koi App Store, AWS ya paid service nahi chahiye.**
 >
@@ -194,19 +195,22 @@ Phir "Roz chalana" wale steps.
 
 ## Kya-kya try kar sakte ho (abhi ke features)
 
-| Feature            | Kaise test karein                                                                                                                                      |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Real-time message  | Do tab/phone, ek se bhejo — doosre pe turant                                                                                                           |
-| Ticks ✓ ✓✓ blue    | Bhejo → doosra user chat kholega to blue                                                                                                               |
-| "typing…"          | Ek taraf type karo (bhejo mat) — doosre ke header mein "typing…"                                                                                       |
-| Online / last seen | Ek tab band karo — doosre mein "last seen today at …"                                                                                                  |
-| Net jaane pe       | Terminal 1 mein `Ctrl+C` → app mein "Connecting…" → message bhejo (🕓) → `pnpm dev` → apne aap chala jaata hai                                         |
-| Unread badge       | Chat list pe raho, doosra message bheje — green number dikhega                                                                                         |
-| Purani chat        | Page refresh karo — saari chat server se wapas                                                                                                         |
-| Property post      | Neeche **+** → 5 step (**Next** / **Back**). Galat bharo (jaise area khaali) → error ("Enter the area"); price daalte hi "= ₹1.85 Cr · ₹11,212 / sqft" |
-| Photos             | Photos step → Add → 1–20 photos; pehli = cover. Feed card pe dikhegi                                                                                   |
-| Home feed          | Buy / Rent / Plot / Shop / PG dabao (dobara dabao = hatao), search box mein area/title, upar location → city / "Mere paas"                             |
-| Listing se chat    | Doosre user ki listing pe **Chat** → seedha us broker/owner se chat. Apni listing pe "Aapki listing" dikhta hai                                        |
+| Feature            | Kaise test karein                                                                                                                                                                     |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Real-time message  | Do tab/phone, ek se bhejo — doosre pe turant                                                                                                                                          |
+| Ticks ✓ ✓✓ blue    | Bhejo → doosra user chat kholega to blue                                                                                                                                              |
+| "typing…"          | Ek taraf type karo (bhejo mat) — doosre ke header mein "typing…"                                                                                                                      |
+| Online / last seen | Ek tab band karo — doosre mein "last seen today at …"                                                                                                                                 |
+| Net jaane pe       | Terminal 1 mein `Ctrl+C` → app mein "Connecting…" → message bhejo (🕓) → `pnpm dev` → apne aap chala jaata hai                                                                        |
+| Unread badge       | Chat list pe raho, doosra message bheje — green number dikhega                                                                                                                        |
+| Purani chat        | Page refresh karo — saari chat server se wapas                                                                                                                                        |
+| Property post      | Neeche **+** → 5 step (**Next** / **Back**). Galat bharo (jaise area khaali) → error ("Enter the area"); price daalte hi "= ₹1.85 Cr · ₹11,212 / sqft"                                |
+| Photos             | Photos step → Add → 1–20 photos; pehli = cover. Feed card pe dikhegi                                                                                                                  |
+| Home feed          | Buy / Rent / Plot / Shop / PG dabao (dobara dabao = hatao), search box mein area/title, upar location → city / "Mere paas"                                                            |
+| Listing detail     | Kisi bhi card pe tap → photos (tap = full screen), price, Chat · Map · Share, saari details, address                                                                                  |
+| Search             | Neeche **Search** → text + **Filters** (Buy/Rent/PG, type, BHK, budget, area, posted by, ready to move, sort) → "N properties found"; chip pe ✕ = filter hatao                        |
+| Profile            | Neeche **Profile** → apni listings (Live / Sold / Rented), har listing ke views + leads, **Mark sold / Mark rented / Make live again**, **Edit** profile (role, company), **Log out** |
+| Listing se chat    | Doosre user ki listing pe **Chat** → seedha us broker/owner se chat. Apni listing pe "Aapki listing" dikhta hai                                                                       |
 
 ---
 

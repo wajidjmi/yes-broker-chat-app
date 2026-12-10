@@ -1,5 +1,7 @@
 import {
+  closedStatusFor,
   FEED_CATEGORY_FILTERS,
+  MAX_BHK_FILTER,
   pricePerSqft,
   toSqft,
   type CreateListing,
@@ -8,10 +10,11 @@ import {
   type ListingPhoto,
   type ListingsPage,
   type ListListingsQuery,
+  type MyListing,
 } from '@yes-broker/schemas';
-import { and, asc, desc, eq, inArray, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, lte, ne, or, sql, type SQL } from 'drizzle-orm';
 import type { Database } from '../client';
-import { listingMedia, listings, users, type Listing, type User } from '../schema';
+import { conversations, listingMedia, listings, users, type Listing, type User } from '../schema';
 
 type ListingRow = Listing & { posterName: string | null; posterRole: User['role'] };
 
@@ -87,23 +90,38 @@ export async function createListing(
   return (await getListing(db, id))!;
 }
 
-// ---------- Feed (keyset pagination: naye pehle) ----------
+// ---------- Feed / search (keyset pagination) ----------
 
-function encodeCursor(row: { createdAt: Date; id: string }): string {
-  return Buffer.from(`${row.createdAt.toISOString()}|${row.id}`).toString('base64url');
+type Sort = ListListingsQuery['sort'];
+
+/** Cursor mein sort ka value + id — naye listings aate rahein to bhi agla page sahi */
+function encodeCursor(sort: Sort, row: Listing): string {
+  const value = sort === 'newest' ? row.createdAt.toISOString() : row.price;
+  return Buffer.from(JSON.stringify({ s: sort, v: value, id: row.id })).toString('base64url');
 }
 
-function decodeCursor(cursor: string): { createdAt: Date; id: string } | null {
-  const [iso, id] = Buffer.from(cursor, 'base64url').toString().split('|');
-  const createdAt = new Date(iso ?? '');
-  if (!id || Number.isNaN(createdAt.getTime())) return null;
-  return { createdAt, id };
+function decodeCursor(cursor: string, sort: Sort): { value: string | number; id: string } | null {
+  try {
+    const c = JSON.parse(Buffer.from(cursor, 'base64url').toString()) as Record<string, unknown>;
+    if (c.s !== sort || typeof c.id !== 'string') return null;
+    if (
+      sort === 'newest'
+        ? typeof c.v !== 'string' || Number.isNaN(Date.parse(c.v))
+        : typeof c.v !== 'number'
+    ) {
+      return null;
+    }
+    return { value: c.v as string | number, id: c.id };
+  } catch {
+    return null;
+  }
 }
 
 /** LIKE ke special characters (% _) ko literal banao */
 const likePattern = (q: string) => `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
 
-export async function listListings(db: Database, query: ListListingsQuery): Promise<ListingsPage> {
+/** Saare filters (cursor ke bina) — page aur total count dono yahi use karte hain */
+function feedFilters(query: ListListingsQuery) {
   const filters: SQL[] = [eq(listings.status, 'active')];
 
   if (query.category) {
@@ -111,6 +129,23 @@ export async function listListings(db: Database, query: ListListingsQuery): Prom
     if (f.listingTypes) filters.push(inArray(listings.listingType, [...f.listingTypes]));
     if (f.propertyTypes) filters.push(inArray(listings.propertyType, [...f.propertyTypes]));
   }
+  if (query.listingTypes) filters.push(inArray(listings.listingType, query.listingTypes));
+  if (query.propertyTypes) filters.push(inArray(listings.propertyType, query.propertyTypes));
+  if (query.bhk) {
+    const exact = query.bhk.filter((b) => b < MAX_BHK_FILTER);
+    const orMore = query.bhk.includes(MAX_BHK_FILTER);
+    const parts = [
+      ...(exact.length ? [inArray(listings.bhk, exact)] : []),
+      ...(orMore ? [gte(listings.bhk, MAX_BHK_FILTER)] : []),
+    ];
+    filters.push(parts.length === 1 ? parts[0]! : or(...parts)!);
+  }
+  if (query.minPrice !== undefined) filters.push(gte(listings.price, query.minPrice));
+  if (query.maxPrice !== undefined) filters.push(lte(listings.price, query.maxPrice));
+  if (query.minAreaSqft !== undefined) filters.push(gte(listings.areaSqft, query.minAreaSqft));
+  if (query.maxAreaSqft !== undefined) filters.push(lte(listings.areaSqft, query.maxAreaSqft));
+  if (query.postedBy) filters.push(inArray(users.role, query.postedBy));
+  if (query.readyToMove) filters.push(eq(listings.possession, 'ready_to_move'));
   if (query.city) filters.push(sql`lower(${listings.city}) = lower(${query.city})`);
   if (query.q) {
     const p = likePattern(query.q);
@@ -125,27 +160,51 @@ export async function listListings(db: Database, query: ListListingsQuery): Prom
       sql`ST_DWithin(${listings.location}::geography, ${POINT(near.lat, near.lng)}, ${query.radiusKm * 1000})`,
     );
   }
-  const cursor = query.cursor ? decodeCursor(query.cursor) : null;
-  if (cursor) {
-    filters.push(
-      sql`(${listings.createdAt}, ${listings.id}) < (${cursor.createdAt}, ${cursor.id})`,
-    );
-  }
+  return { filters, near };
+}
 
-  const rows = await db
-    .select({
-      listing: listings,
-      posterName: users.name,
-      posterRole: users.role,
-      distanceKm: near
-        ? sql<number>`ST_Distance(${listings.location}::geography, ${POINT(near.lat, near.lng)}) / 1000`
-        : sql<null>`null`,
-    })
-    .from(listings)
-    .innerJoin(users, eq(users.id, listings.postedBy))
-    .where(and(...filters))
-    .orderBy(desc(listings.createdAt), desc(listings.id))
-    .limit(query.limit + 1);
+const ORDER: Record<Sort, SQL[]> = {
+  newest: [desc(listings.createdAt), desc(listings.id)],
+  price_asc: [asc(listings.price), asc(listings.id)],
+  price_desc: [desc(listings.price), desc(listings.id)],
+};
+
+function afterCursor(sort: Sort, c: { value: string | number; id: string }): SQL {
+  if (sort === 'newest')
+    return sql`(${listings.createdAt}, ${listings.id}) < (${new Date(c.value)}, ${c.id})`;
+  if (sort === 'price_asc') return sql`(${listings.price}, ${listings.id}) > (${c.value}, ${c.id})`;
+  return sql`(${listings.price}, ${listings.id}) < (${c.value}, ${c.id})`;
+}
+
+export async function listListings(db: Database, query: ListListingsQuery): Promise<ListingsPage> {
+  const { filters, near } = feedFilters(query);
+  const cursor = query.cursor ? decodeCursor(query.cursor, query.sort) : null;
+  const pageFilters = cursor ? [...filters, afterCursor(query.sort, cursor)] : filters;
+
+  const [rows, total] = await Promise.all([
+    db
+      .select({
+        listing: listings,
+        posterName: users.name,
+        posterRole: users.role,
+        distanceKm: near
+          ? sql<number>`ST_Distance(${listings.location}::geography, ${POINT(near.lat, near.lng)}) / 1000`
+          : sql<null>`null`,
+      })
+      .from(listings)
+      .innerJoin(users, eq(users.id, listings.postedBy))
+      .where(and(...pageFilters))
+      .orderBy(...ORDER[query.sort])
+      .limit(query.limit + 1),
+    query.cursor
+      ? Promise.resolve(null)
+      : db
+          .select({ n: sql<number>`count(*)::int` })
+          .from(listings)
+          .innerJoin(users, eq(users.id, listings.postedBy))
+          .where(and(...filters))
+          .then(([r]) => r?.n ?? 0),
+  ]);
 
   const page = rows.slice(0, query.limit);
   const photos = await photosFor(
@@ -160,8 +219,73 @@ export async function listListings(db: Database, query: ListListingsQuery): Prom
         r.distanceKm === null ? null : Math.round(Number(r.distanceKm) * 10) / 10,
       ),
     ),
-    nextCursor: rows.length > query.limit ? encodeCursor(page.at(-1)!.listing) : null,
+    nextCursor: rows.length > query.limit ? encodeCursor(query.sort, page.at(-1)!.listing) : null,
+    total,
   };
+}
+
+/** Detail khuli → views +1 (apni listing dekhne pe nahi) */
+export async function recordListingView(db: Database, listingId: string, viewerId: string) {
+  await db
+    .update(listings)
+    .set({ viewsCount: sql`${listings.viewsCount} + 1` })
+    .where(and(eq(listings.id, listingId), ne(listings.postedBy, viewerId)));
+}
+
+/** Profile C: meri saari listings (removed chhod ke), views + leads (is listing se shuru hui chats) */
+export async function listMyListings(db: Database, userId: string): Promise<MyListing[]> {
+  const rows = await db
+    .select({
+      listing: listings,
+      posterName: users.name,
+      posterRole: users.role,
+      leads: sql<number>`(select count(*)::int from ${conversations} where ${conversations.listingId} = ${listings.id})`,
+    })
+    .from(listings)
+    .innerJoin(users, eq(users.id, listings.postedBy))
+    .where(and(eq(listings.postedBy, userId), ne(listings.status, 'removed')))
+    .orderBy(desc(listings.createdAt))
+    .limit(200);
+  const photos = await photosFor(
+    db,
+    rows.map((r) => r.listing.id),
+  );
+  return rows.map((r) => ({
+    ...toCard(
+      { ...r.listing, posterName: r.posterName, posterRole: r.posterRole },
+      photos.get(r.listing.id) ?? [],
+      null,
+    ),
+    viewsCount: r.listing.viewsCount,
+    leadsCount: Number(r.leads),
+  }));
+}
+
+export type UpdateStatusResult =
+  | { ok: true; listing: ListingDetail }
+  | { ok: false; reason: 'not_found' | 'forbidden' | 'invalid' };
+
+/** Sold / Rented / wapas Live. Sirf apni listing; sale pe "rented" nahi, rent pe "sold" nahi. */
+export async function updateListingStatus(
+  db: Database,
+  userId: string,
+  listingId: string,
+  status: 'active' | 'sold' | 'rented',
+): Promise<UpdateStatusResult> {
+  const [row] = await db
+    .select({
+      postedBy: listings.postedBy,
+      listingType: listings.listingType,
+      status: listings.status,
+    })
+    .from(listings)
+    .where(eq(listings.id, listingId));
+  if (!row || row.status === 'removed') return { ok: false, reason: 'not_found' };
+  if (row.postedBy !== userId) return { ok: false, reason: 'forbidden' };
+  if (status !== 'active' && status !== closedStatusFor(row.listingType))
+    return { ok: false, reason: 'invalid' };
+  await db.update(listings).set({ status }).where(eq(listings.id, listingId));
+  return { ok: true, listing: (await getListing(db, listingId))! };
 }
 
 export async function getListing(db: Database, id: string): Promise<ListingDetail | undefined> {

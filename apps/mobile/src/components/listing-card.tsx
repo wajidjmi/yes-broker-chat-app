@@ -45,78 +45,80 @@ function ListingCardBase({ listing: l, isMine, onChat, onPress }: Props) {
     .join(' · ');
 
   return (
-    <Pressable
-      onPress={() => onPress?.(l)}
-      style={styles.card}
-      accessibilityLabel={`${l.title}, ${formatPrice(l.price, l.listingType)}`}
-      testID={`listing-${l.id}`}
-    >
-      <View style={styles.photoWrap}>
-        {l.coverPhoto ? (
-          <Image
-            source={{ uri: resolveMediaUrl(l.coverPhoto.url) }}
-            style={styles.photo}
-            contentFit="cover"
-            transition={150}
-          />
-        ) : (
-          <View style={[styles.photo, styles.placeholder]}>
-            <Ionicons name="home-outline" size={36} color={colors.photoPlaceholderText} />
-          </View>
-        )}
-        <Text style={styles.tag}>{LISTING_TYPE_LABELS[l.listingType].toUpperCase()}</Text>
-        {l.photoCount > 1 && <Text style={styles.count}>{`1/${l.photoCount}`}</Text>}
-      </View>
-
-      <View style={styles.body}>
-        <View style={styles.priceRow}>
-          <Text style={styles.price}>{formatPrice(l.price, l.listingType)}</Text>
-          {!rental && (
-            <Text style={styles.muted}>{`₹${formatIndianNumber(l.pricePerSqft)}/sqft`}</Text>
-          )}
-        </View>
-        <Text style={styles.title} numberOfLines={1}>
-          {l.title}
-        </Text>
-        <View style={styles.stats}>
-          {l.bhk !== null && <Stat icon="bed-outline" text={bhkLabel(l.bhk)} />}
-          <Stat
-            icon="resize-outline"
-            text={`${formatIndianNumber(l.areaValue)} ${AREA_UNIT_LABELS[l.areaUnit]}`}
-          />
-          {l.floor !== null && (
-            <Stat
-              icon="layers-outline"
-              text={l.totalFloors ? `${l.floor} / ${l.totalFloors}` : `${l.floor}`}
+    // Card ka clickable hissa aur "Chat" button alag — button ke andar button galat HTML hai (web)
+    <View style={styles.card} testID={`listing-${l.id}`}>
+      <Pressable
+        onPress={() => onPress?.(l)}
+        accessibilityRole="button"
+        accessibilityLabel={`${l.title}, ${formatPrice(l.price, l.listingType)}`}
+      >
+        <View style={styles.photoWrap}>
+          {l.coverPhoto ? (
+            <Image
+              source={{ uri: resolveMediaUrl(l.coverPhoto.url) }}
+              style={styles.photo}
+              contentFit="cover"
+              transition={150}
             />
+          ) : (
+            <View style={[styles.photo, styles.placeholder]}>
+              <Ionicons name="home-outline" size={36} color={colors.photoPlaceholderText} />
+            </View>
           )}
+          <Text style={styles.tag}>{LISTING_TYPE_LABELS[l.listingType].toUpperCase()}</Text>
+          {l.photoCount > 1 && <Text style={styles.count}>{`1/${l.photoCount}`}</Text>}
         </View>
-        <View style={styles.location}>
-          <Ionicons name="location-outline" size={14} color={colors.textMuted} />
-          <Text style={styles.muted} numberOfLines={1}>
-            {`${l.locality}, ${l.city}${l.distanceKm !== null ? ` · ${l.distanceKm} km` : ''}`}
+
+        <View style={styles.body}>
+          <View style={styles.priceRow}>
+            <Text style={styles.price}>{formatPrice(l.price, l.listingType)}</Text>
+            {!rental && (
+              <Text style={styles.muted}>{`₹${formatIndianNumber(l.pricePerSqft)}/sqft`}</Text>
+            )}
+          </View>
+          <Text style={styles.title} numberOfLines={1}>
+            {l.title}
           </Text>
+          <View style={styles.stats}>
+            {l.bhk !== null && <Stat icon="bed-outline" text={bhkLabel(l.bhk)} />}
+            <Stat
+              icon="resize-outline"
+              text={`${formatIndianNumber(l.areaValue)} ${AREA_UNIT_LABELS[l.areaUnit]}`}
+            />
+            {l.floor !== null && (
+              <Stat
+                icon="layers-outline"
+                text={l.totalFloors ? `${l.floor} / ${l.totalFloors}` : `${l.floor}`}
+              />
+            )}
+          </View>
+          <View style={styles.location}>
+            <Ionicons name="location-outline" size={14} color={colors.textMuted} />
+            <Text style={styles.muted} numberOfLines={1}>
+              {`${l.locality}, ${l.city}${l.distanceKm !== null ? ` · ${l.distanceKm} km` : ''}`}
+            </Text>
+          </View>
         </View>
-        <View style={styles.footer}>
-          <Text style={[styles.muted, { flex: 1 }]} numberOfLines={1}>
-            {poster}
-          </Text>
-          {!isMine && onChat && (
-            <Pressable
-              onPress={() => onChat(l)}
-              style={({ pressed }) => [styles.chat, pressed && { backgroundColor: colors.mint }]}
-              accessibilityRole="button"
-              accessibilityLabel={`Chat about ${l.title}`}
-              hitSlop={6}
-            >
-              <Ionicons name="chatbubble-outline" size={14} color={colors.primary} />
-              <Text style={styles.chatText}>Chat</Text>
-            </Pressable>
-          )}
-          {isMine && <Text style={styles.mine}>Your listing</Text>}
-        </View>
+      </Pressable>
+      <View style={styles.footer}>
+        <Text style={[styles.muted, { flex: 1 }]} numberOfLines={1}>
+          {poster}
+        </Text>
+        {!isMine && onChat && (
+          <Pressable
+            onPress={() => onChat(l)}
+            style={({ pressed }) => [styles.chat, pressed && { backgroundColor: colors.mint }]}
+            accessibilityRole="button"
+            accessibilityLabel={`Chat about ${l.title}`}
+            hitSlop={6}
+          >
+            <Ionicons name="chatbubble-outline" size={14} color={colors.primary} />
+            <Text style={styles.chatText}>Chat</Text>
+          </Pressable>
+        )}
+        {isMine && <Text style={styles.mine}>Your listing</Text>}
       </View>
-    </Pressable>
+    </View>
   );
 }
 
@@ -165,7 +167,7 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
     fontSize: 11,
   },
-  body: { padding: 14, gap: 6 },
+  body: { paddingHorizontal: 14, paddingTop: 14, paddingBottom: 6, gap: 6 },
   priceRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -183,7 +185,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    marginTop: 4,
+    marginHorizontal: 14,
+    marginBottom: 14,
     paddingTop: 8,
     borderTopWidth: 1,
     borderTopColor: colors.border,

@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { ApiError } from '@yes-broker/api-client';
 import type { FeedCategory, ListingCard as Listing } from '@yes-broker/schemas';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -21,20 +21,12 @@ import { CityPicker, type CityChoice } from '@/components/city-picker';
 import { PrimaryButton } from '@/components/form';
 import { ListingCard } from '@/components/listing-card';
 import { getCurrentPlace } from '@/lib/places';
+import { useDebounced } from '@/lib/use-debounced';
 import { useListingsFeed, type FeedFilters } from '@/lib/use-listings-feed';
 import { colors, spacing } from '@/theme';
 
 type Place = { label: string; filters: Pick<FeedFilters, 'city' | 'lat' | 'lng'> };
 const EVERYWHERE: Place = { label: 'Everywhere', filters: {} };
-
-function useDebounced<T>(value: T, ms: number): T {
-  const [debounced, setDebounced] = useState(value);
-  useEffect(() => {
-    const t = setTimeout(() => setDebounced(value), ms);
-    return () => clearTimeout(t);
-  }, [value, ms]);
-  return debounced;
-}
 
 /** Home B — photo card feed */
 export default function HomeScreen() {
@@ -101,6 +93,8 @@ export default function HomeScreen() {
     [api, chat, router],
   );
 
+  const openListing = useCallback((l: Listing) => router.push(`/listing/${l.id}`), [router]);
+
   const header = (
     <View>
       <CategoryRow value={category} onChange={setCategory} />
@@ -160,7 +154,12 @@ export default function HomeScreen() {
         data={feed.items}
         keyExtractor={(l) => l.id}
         renderItem={({ item }) => (
-          <ListingCard listing={item} isMine={item.postedBy.id === user.id} onChat={startChat} />
+          <ListingCard
+            listing={item}
+            isMine={item.postedBy.id === user.id}
+            onChat={startChat}
+            onPress={openListing}
+          />
         )}
         ListHeaderComponent={header}
         ItemSeparatorComponent={() => <View style={{ height: 14 }} />}

@@ -168,3 +168,77 @@ describe('listing se chat', () => {
       .expect(400);
   });
 });
+
+describe('search, views, my listings, status', () => {
+  it('query string filters: bhk, price range, sort, total', async () => {
+    const broker = await login(app);
+    const city = `ApiCity ${randomUUID().slice(0, 8)}`;
+    const body = listingBody(city);
+    await http()
+      .post('/v1/listings')
+      .set(broker.auth)
+      .send({ ...body, bhk: 2, price: 9_000_000 })
+      .expect(201);
+    const three = (await http().post('/v1/listings').set(broker.auth).send(body).expect(201))
+      .body as ListingDetail;
+
+    const res = await http()
+      .get('/v1/listings')
+      .query({ city, bhk: '3,4', minPrice: 10_000_000, sort: 'price_asc' })
+      .set(broker.auth)
+      .expect(200);
+    expect(res.body).toMatchObject({ total: 1, items: [{ id: three.id }] });
+
+    await http()
+      .get('/v1/listings')
+      .query({ minPrice: 5, maxPrice: 1 })
+      .set(broker.auth)
+      .expect(400);
+  });
+
+  it('doosra user detail khole → views +1; chat → leads +1; /me/listings mein dikhe', async () => {
+    const [broker, buyer] = [await login(app), await login(app)];
+    const listing = await postListing(broker);
+
+    await http().get(`/v1/listings/${listing.id}`).set(buyer.auth).expect(200);
+    await http().get(`/v1/listings/${listing.id}`).set(broker.auth).expect(200); // apna view count nahi
+    await http()
+      .post('/v1/conversations')
+      .set(buyer.auth)
+      .send({ listingId: listing.id })
+      .expect(201);
+
+    const mine = await http().get('/v1/me/listings').set(broker.auth).expect(200);
+    expect(mine.body).toEqual([
+      expect.objectContaining({ id: listing.id, viewsCount: 1, leadsCount: 1 }),
+    ]);
+  });
+
+  it('status: apni listing sold/active; doosre ki 403; sale ko rented 400', async () => {
+    const [broker, other] = [await login(app), await login(app)];
+    const listing = await postListing(broker);
+    const url = `/v1/listings/${listing.id}/status`;
+
+    await http().patch(url).set(other.auth).send({ status: 'sold' }).expect(403);
+    await http().patch(url).set(broker.auth).send({ status: 'rented' }).expect(400);
+    await http().patch(url).set(broker.auth).send({ status: 'removed' }).expect(400);
+    const sold = await http().patch(url).set(broker.auth).send({ status: 'sold' }).expect(200);
+    expect(sold.body.status).toBe('sold');
+    await http()
+      .patch(`/v1/listings/${randomUUID()}/status`)
+      .set(broker.auth)
+      .send({ status: 'sold' })
+      .expect(404);
+  });
+
+  it('/me role aur company deta hai', async () => {
+    const user = await login(app);
+    await http()
+      .patch('/v1/me')
+      .set(user.auth)
+      .send({ name: 'Ramesh', role: 'broker', companyName: 'Kumar Realty' })
+      .expect(200);
+    const me = await http().get('/v1/me').set(user.auth).expect(200);
+    expect(me.body).toMatchObject({ name: 'Ramesh', role: 'broker', companyName: 'Kumar Realty' });
+  });
+});

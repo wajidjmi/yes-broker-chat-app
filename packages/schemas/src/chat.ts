@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { indianPhoneSchema } from './common';
-import type { MessageType } from './enums';
+import type { MessageType, UserRole } from './enums';
 import type { SendMessage } from './message';
 
 // Server ↔ client ke beech chat ka data isi shape mein jaata hai — gateway, API aur app teeno yahi use karte hain.
@@ -22,6 +22,12 @@ export interface PublicUser {
   id: string;
   phone: string;
   name: string | null;
+}
+
+/** /v1/me — apna poora profile */
+export interface MyProfile extends PublicUser {
+  role: UserRole | null;
+  companyName: string | null;
 }
 
 export interface ConversationMemberState extends PublicUser {

@@ -4,11 +4,15 @@ import {
   type AreaUnit,
   type Facing,
   type Furnishing,
+  type ListingStatus,
   type ListingType,
+  type OwnershipType,
+  type PossessionStatus,
   type PropertyType,
+  type TenantPreference,
   type UserRole,
 } from './enums';
-import type { FeedCategory } from './listing-view';
+import type { FeedCategory, ListingSort } from './listing-view';
 
 // Screen pe dikhne wale labels aur formatting — app aur website dono same text dikhayein.
 
@@ -62,6 +66,40 @@ export const FURNISHING_LABELS: Record<Furnishing, string> = {
   unfurnished: 'Unfurnished',
   semi_furnished: 'Semi-furnished',
   fully_furnished: 'Fully furnished',
+};
+
+export const POSSESSION_LABELS: Record<PossessionStatus, string> = {
+  ready_to_move: 'Ready to move',
+  under_construction: 'Under construction',
+};
+
+export const OWNERSHIP_LABELS: Record<OwnershipType, string> = {
+  freehold: 'Freehold',
+  leasehold: 'Leasehold',
+  cooperative_society: 'Co-operative society',
+  power_of_attorney: 'Power of attorney',
+};
+
+export const TENANT_PREFERENCE_LABELS: Record<TenantPreference, string> = {
+  family: 'Family',
+  bachelor_male: 'Bachelor (male)',
+  bachelor_female: 'Bachelor (female)',
+  company: 'Company',
+};
+
+export const LISTING_STATUS_LABELS: Record<ListingStatus, string> = {
+  draft: 'Draft',
+  active: 'Live',
+  sold: 'Sold',
+  rented: 'Rented',
+  expired: 'Expired',
+  removed: 'Removed',
+};
+
+export const LISTING_SORT_LABELS: Record<ListingSort, string> = {
+  newest: 'Newest',
+  price_asc: 'Price: low to high',
+  price_desc: 'Price: high to low',
 };
 
 export const USER_ROLE_LABELS: Record<UserRole, string> = {

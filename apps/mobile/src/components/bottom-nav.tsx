@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors } from '@/theme';
 
-export type NavTab = 'home' | 'chats';
+export type NavTab = 'home' | 'search' | 'chats' | 'profile';
 
 interface Props {
   active: NavTab;
@@ -46,7 +46,7 @@ function Tab({
   );
 }
 
-/** Design B ka bottom nav. Search aur Profile apne step mein judenge. */
+/** Design B ka bottom nav: Home · Search · + · Chats · Profile */
 export function BottomNav({ active, unreadChats, onTab, onPost }: Props) {
   const insets = useSafeAreaInsets();
   return (
@@ -59,6 +59,12 @@ export function BottomNav({ active, unreadChats, onTab, onPost }: Props) {
         icon={active === 'home' ? 'home' : 'home-outline'}
         active={active === 'home'}
         onPress={() => onTab('home')}
+      />
+      <Tab
+        label="Search"
+        icon={active === 'search' ? 'search' : 'search-outline'}
+        active={active === 'search'}
+        onPress={() => onTab('search')}
       />
       <Pressable
         onPress={onPost}
@@ -75,6 +81,12 @@ export function BottomNav({ active, unreadChats, onTab, onPost }: Props) {
         badge={unreadChats}
         onPress={() => onTab('chats')}
       />
+      <Tab
+        label="Profile"
+        icon={active === 'profile' ? 'person' : 'person-outline'}
+        active={active === 'profile'}
+        onPress={() => onTab('profile')}
+      />
     </View>
   );
 }
@@ -89,7 +101,7 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: colors.border,
   },
-  tab: { alignItems: 'center', gap: 3, minWidth: 64 },
+  tab: { alignItems: 'center', gap: 3, minWidth: 56 },
   label: { fontSize: 11, color: colors.textMuted },
   labelActive: { color: colors.primary, fontWeight: '600' },
   post: {

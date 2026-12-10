@@ -1,7 +1,10 @@
 import { z } from 'zod';
 import {
   LAND_TYPES,
+  LISTING_TYPES,
+  PROPERTY_TYPES,
   RESIDENTIAL_UNIT_TYPES,
+  USER_ROLES,
   type AreaKind,
   type AreaUnit,
   type Facing,
@@ -89,6 +92,15 @@ export interface ListingsPage {
   items: ListingCard[];
   /** Agle page ke liye; null = aur nahi */
   nextCursor: string | null;
+  /** Kitni listings mili (sirf pehle page pe; agle pages pe null) */
+  total: number | null;
+}
+
+/** Profile C: meri listing + uska performance */
+export interface MyListing extends ListingCard {
+  viewsCount: number;
+  /** Is listing se kitni chats shuru hui */
+  leadsCount: number;
 }
 
 // ---------- Home ki categories (Buy / Rent / Plot / Shop / PG) ----------
@@ -110,6 +122,23 @@ export const FEED_CATEGORY_FILTERS: Record<
 
 export const LISTINGS_PAGE_MAX = 50;
 
+export const LISTING_SORTS = ['newest', 'price_asc', 'price_desc'] as const;
+export type ListingSort = (typeof LISTING_SORTS)[number];
+
+/** Query string mein list: `bhk=2,3` → [2, 3] */
+const csv = <T extends z.ZodType>(item: T) =>
+  z.preprocess(
+    (v) => (typeof v === 'string' ? v.split(',').filter(Boolean) : v),
+    z.array(item).min(1).max(20),
+  );
+const queryBool = z.preprocess(
+  (v) => (v === 'true' ? true : v === 'false' ? false : v),
+  z.boolean(),
+);
+
+/** 5 = "5+" BHK */
+export const MAX_BHK_FILTER = 5;
+
 export const listListingsQuerySchema = z
   .object({
     category: z.enum(FEED_CATEGORIES).optional(),
@@ -120,11 +149,40 @@ export const listListingsQuerySchema = z
     lat: z.coerce.number().min(-90).max(90).optional(),
     lng: z.coerce.number().min(-180).max(180).optional(),
     radiusKm: z.coerce.number().positive().max(200).default(25),
-    cursor: z.string().max(200).optional(),
+
+    // Search A ke filters
+    listingTypes: csv(z.enum(LISTING_TYPES)).optional(),
+    propertyTypes: csv(z.enum(PROPERTY_TYPES)).optional(),
+    bhk: csv(z.coerce.number().int().min(0).max(MAX_BHK_FILTER)).optional(),
+    minPrice: z.coerce.number().int().nonnegative().optional(),
+    maxPrice: z.coerce.number().int().positive().optional(),
+    minAreaSqft: z.coerce.number().nonnegative().optional(),
+    maxAreaSqft: z.coerce.number().positive().optional(),
+    postedBy: csv(z.enum(USER_ROLES)).optional(),
+    readyToMove: queryBool.optional(),
+    sort: z.enum(LISTING_SORTS).default('newest'),
+
+    cursor: z.string().max(300).optional(),
     limit: z.coerce.number().int().min(1).max(LISTINGS_PAGE_MAX).default(20),
   })
   .refine((q) => (q.lat === undefined) === (q.lng === undefined), {
     message: 'lat and lng are both required',
     path: ['lat'],
-  });
+  })
+  .refine((q) => q.minPrice === undefined || q.maxPrice === undefined || q.minPrice <= q.maxPrice, {
+    message: 'Min price cannot be more than max price',
+    path: ['minPrice'],
+  })
+  .refine(
+    (q) =>
+      q.minAreaSqft === undefined || q.maxAreaSqft === undefined || q.minAreaSqft <= q.maxAreaSqft,
+    { message: 'Min area cannot be more than max area', path: ['minAreaSqft'] },
+  );
 export type ListListingsQuery = z.output<typeof listListingsQuerySchema>;
+
+// ---------- Listing ka status (Profile C se) ----------
+
+export const updateListingStatusSchema = z.object({
+  status: z.enum(['active', 'sold', 'rented']),
+});
+export type UpdateListingStatus = z.output<typeof updateListingStatusSchema>;

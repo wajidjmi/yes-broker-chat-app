@@ -1,16 +1,26 @@
 import {
+  BadRequestException,
   Body,
   Controller,
+  ForbiddenException,
   Get,
   Inject,
   NotFoundException,
   Param,
+  Patch,
   Post,
   Query,
   UseGuards,
 } from '@nestjs/common';
 import type { AccessTokenClaims } from '@yes-broker/auth';
-import { createListing, getListing, listListings, type Database } from '@yes-broker/db';
+import {
+  createListing,
+  getListing,
+  listListings,
+  recordListingView,
+  updateListingStatus,
+  type Database,
+} from '@yes-broker/db';
 import {
   createListingSchema,
   listListingsQuerySchema,
@@ -18,11 +28,15 @@ import {
   type ListingDetail,
   type ListingsPage,
   type ListListingsQuery,
+  type UpdateListingStatus,
+  updateListingStatusSchema,
 } from '@yes-broker/schemas';
 import { z } from 'zod';
 import { AuthGuard, CurrentUser } from '../auth/auth.guard';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { DB } from '../db/db.module';
+
+const uuidPipe = new ZodValidationPipe(z.uuid());
 
 @Controller('listings')
 @UseGuards(AuthGuard)
@@ -46,9 +60,33 @@ export class ListingsController {
   }
 
   @Get(':id')
-  async get(@Param('id', new ZodValidationPipe(z.uuid())) id: string): Promise<ListingDetail> {
+  async get(
+    @CurrentUser() me: AccessTokenClaims,
+    @Param('id', uuidPipe) id: string,
+  ): Promise<ListingDetail> {
     const listing = await getListing(this.db, id);
     if (!listing) throw new NotFoundException('Listing not found');
+    // Doosre user ne dekha → views +1 (Profile C mein dikhta hai)
+    await recordListingView(this.db, id, me.sub);
     return listing;
+  }
+
+  /** Sold / Rented / wapas Live — sirf apni listing */
+  @Patch(':id/status')
+  async setStatus(
+    @CurrentUser() me: AccessTokenClaims,
+    @Param('id', uuidPipe) id: string,
+    @Body(new ZodValidationPipe(updateListingStatusSchema)) body: UpdateListingStatus,
+  ): Promise<ListingDetail> {
+    const result = await updateListingStatus(this.db, me.sub, id, body.status);
+    if (result.ok) return result.listing;
+    if (result.reason === 'not_found') throw new NotFoundException('Listing not found');
+    if (result.reason === 'forbidden')
+      throw new ForbiddenException('You can only update your own listings');
+    throw new BadRequestException(
+      body.status === 'sold'
+        ? 'A rental listing is marked as rented, not sold'
+        : 'A sale listing is marked as sold, not rented',
+    );
   }
 }

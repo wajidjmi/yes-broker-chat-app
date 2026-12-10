@@ -7,7 +7,9 @@ import type {
   ListingsPage,
   ListListingsQuery,
   ListMessagesQuery,
-  PublicUser,
+  MyListing,
+  MyProfile,
+  UpdateListingStatus,
   startConversationSchema,
   updateProfileSchema,
 } from '@yes-broker/schemas';
@@ -38,7 +40,8 @@ export interface ApiClientOptions {
   fetch?: typeof fetch;
 }
 
-type Query = Record<string, string | number | undefined>;
+type QueryValue = string | number | boolean | readonly (string | number)[] | undefined;
+type Query = Record<string, QueryValue>;
 
 export function createApiClient({ baseUrl, getToken, fetch: fetchFn = fetch }: ApiClientOptions) {
   async function request<T>(
@@ -48,8 +51,11 @@ export function createApiClient({ baseUrl, getToken, fetch: fetchFn = fetch }: A
     query?: Query,
   ): Promise<T> {
     const url = new URL(path, baseUrl);
-    for (const [k, v] of Object.entries(query ?? {}))
-      if (v !== undefined) url.searchParams.set(k, String(v));
+    for (const [k, v] of Object.entries(query ?? {})) {
+      if (v === undefined || (Array.isArray(v) && v.length === 0)) continue;
+      // Lists comma se: bhk=2,3 (server ka csv() parse karta hai)
+      url.searchParams.set(k, Array.isArray(v) ? v.join(',') : String(v));
+    }
 
     const token = getToken();
     // FormData (photo upload) pe Content-Type mat lagao — boundary ke saath fetch khud lagata hai
@@ -73,13 +79,17 @@ export function createApiClient({ baseUrl, getToken, fetch: fetchFn = fetch }: A
     verifyOtp: (phone: string, otp: string) =>
       request<AuthResponse>('POST', '/v1/auth/otp/verify', { phone, otp }),
 
-    me: () => request<PublicUser>('GET', '/v1/me'),
+    me: () => request<MyProfile>('GET', '/v1/me'),
     updateMe: (input: z.input<typeof updateProfileSchema>) =>
-      request<PublicUser>('PATCH', '/v1/me', input),
+      request<MyProfile>('PATCH', '/v1/me', input),
 
     listConversations: () => request<ConversationSummary[]>('GET', '/v1/conversations'),
     startConversation: (input: z.input<typeof startConversationSchema>) =>
       request<ConversationSummary>('POST', '/v1/conversations', input),
+    myListings: () => request<MyListing[]>('GET', '/v1/me/listings'),
+    updateListingStatus: (id: string, status: UpdateListingStatus['status']) =>
+      request<ListingDetail>('PATCH', `/v1/listings/${id}/status`, { status }),
+
     listListings: (query: Partial<ListListingsQuery> = {}) =>
       request<ListingsPage>('GET', '/v1/listings', undefined, query),
     getListing: (id: string) => request<ListingDetail>('GET', `/v1/listings/${id}`),

@@ -24,6 +24,10 @@ export const isRentalListing = (type: ListingType) => isIn(RENTAL_LISTING_TYPES,
 export const isResidentialUnit = (type: PropertyType) => isIn(RESIDENTIAL_UNIT_TYPES, type);
 export const isLand = (type: PropertyType) => isIn(LAND_TYPES, type);
 
+/** Deal ho gayi to status: rent/lease/PG → "rented", baaki → "sold" */
+export const closedStatusFor = (type: ListingType): 'sold' | 'rented' =>
+  isRentalListing(type) ? 'rented' : 'sold';
+
 const rupees = z.int().nonnegative();
 
 export const listingLocationSchema = latLngSchema.and(
