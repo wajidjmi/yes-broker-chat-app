@@ -7,6 +7,8 @@
 - Code rules: component-based, DRY (shared logic in `packages/*`), every feature ships with tests; CI must pass.
 - User prefers Hinglish (Roman Hindi + English) in replies.
 - Any new decision → add a row to docs/DECISIONS.md.
+- README.md is the "how to run locally" guide (Hinglish, clone se chalane tak). Update it with every feature/command change: setup steps, kya try karein, troubleshooting.
+- Git flow: `main` (stable) ← `develop` ← feature branches (`feature/…`, `fix/…`, `docs/…`). Never commit straight to main/develop; branch from develop and open a PR into develop.
 
 ## Gotchas
 
