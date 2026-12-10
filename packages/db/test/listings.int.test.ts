@@ -13,6 +13,7 @@ import {
   listListings,
   listMyListings,
   recordListingView,
+  updateListing,
   updateListingStatus,
   upsertUserByPhone,
   updateUserProfile,
@@ -364,6 +365,61 @@ describe('my listings, views, leads, status', () => {
       ok: false,
       reason: 'not_found',
     });
+  });
+});
+
+describe('updateListing (edit)', () => {
+  it('naya data + photos nayi order mein; khaali field hat jaata hai; status/date same', async () => {
+    const broker = await newBroker();
+    const city = uniqueCity();
+    const l = await createListing(
+      db,
+      broker.id,
+      input(city, {
+        facing: 'east',
+        photos: [{ url: '/uploads/a.jpg' }, { url: '/uploads/b.jpg' }],
+      }),
+    );
+    await updateListingStatus(db, broker.id, l.id, 'sold');
+
+    const res = await updateListing(
+      db,
+      broker.id,
+      l.id,
+      input(city, {
+        title: '3 BHK Flat, price drop',
+        price: 17_000_000,
+        photos: [{ url: '/uploads/b.jpg' }, { url: '/uploads/c.jpg' }],
+      }),
+    );
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.listing).toMatchObject({
+      id: l.id,
+      title: '3 BHK Flat, price drop',
+      price: 17_000_000,
+      pricePerSqft: 10303,
+      facing: null,
+      status: 'sold',
+      createdAt: l.createdAt,
+      coverPhoto: { url: '/uploads/b.jpg' },
+    });
+    expect(res.listing.photos.map((p) => p.url)).toEqual(['/uploads/b.jpg', '/uploads/c.jpg']);
+  });
+
+  it('doosre ki listing 403, na mili 404', async () => {
+    const broker = await newBroker();
+    const other = await newBroker();
+    const l = await createListing(db, broker.id, input(uniqueCity()));
+    expect(await updateListing(db, other.id, l.id, input(uniqueCity()))).toEqual({
+      ok: false,
+      reason: 'forbidden',
+    });
+    expect(await updateListing(db, broker.id, randomUUID(), input(uniqueCity()))).toEqual({
+      ok: false,
+      reason: 'not_found',
+    });
+    expect((await getListing(db, l.id))!.title).toBe('3 BHK Flat in Sector 45');
   });
 });
 

@@ -8,7 +8,7 @@ import {
   type ListingDetail,
 } from '@yes-broker/schemas';
 import { Image } from 'expo-image';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
@@ -135,6 +135,22 @@ export default function ListingDetailScreen() {
   };
   useEffect(load, [api, id]);
 
+  // Edit se wapas aaye → nayi values dikhao (sirf apni listing; doosre ki dobara load = extra view)
+  const navigation = useNavigation();
+  const ownerId = listing?.postedBy.id;
+  useEffect(() => {
+    let left = false;
+    const offBlur = navigation.addListener('blur', () => (left = true));
+    const offFocus = navigation.addListener('focus', () => {
+      if (left && ownerId === user.id) load();
+      left = false;
+    });
+    return () => {
+      offBlur();
+      offFocus();
+    };
+  }, [navigation, ownerId, user.id]);
+
   if (error) {
     return (
       <View style={styles.center}>
@@ -207,7 +223,17 @@ export default function ListingDetailScreen() {
             )}
           </View>
           {mine && (
-            <Text style={styles.mineNote}>This is your listing. Manage it from your Profile.</Text>
+            <View style={styles.mineRow}>
+              <Text style={styles.mineNote}>This is your listing.</Text>
+              <Pressable
+                onPress={() => router.push(`/post?edit=${listing.id}`)}
+                accessibilityRole="button"
+                accessibilityLabel="Edit listing"
+                hitSlop={8}
+              >
+                <Text style={styles.editLink}>Edit listing</Text>
+              </Pressable>
+            </View>
           )}
           {notice && <Text style={styles.notice}>{notice}</Text>}
         </Block>
@@ -315,7 +341,9 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   actionText: { fontSize: 12, fontWeight: '600', color: colors.primary },
-  mineNote: { fontSize: 13, color: colors.primary, textAlign: 'center' },
+  mineRow: { flexDirection: 'row', justifyContent: 'center', gap: 8 },
+  mineNote: { fontSize: 13, color: colors.textMuted },
+  editLink: { fontSize: 13, color: colors.primary, fontWeight: '700' },
   notice: {
     backgroundColor: colors.banner,
     borderRadius: 10,

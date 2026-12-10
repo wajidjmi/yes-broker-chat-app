@@ -24,9 +24,10 @@ import {
 } from '@yes-broker/schemas';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
-import { useRouter } from 'expo-router';
-import { useState, type ReactNode } from 'react';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useEffect, useState, type ReactNode } from 'react';
 import {
+  ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -40,11 +41,13 @@ import { useAuth } from '@/auth/auth-context';
 import { ChoiceChips, type Choice } from '@/components/choice-chips';
 import { PrimaryButton, SecondaryButton, SwitchRow, TextField } from '@/components/form';
 import { StepProgress } from '@/components/step-progress';
-import { uploadPhoto } from '@/lib/media';
+import { resolveMediaUrl, uploadPhoto } from '@/lib/media';
 import { CITY_PRESETS, getCurrentPlace } from '@/lib/places';
 import {
   draftToInput,
   emptyDraft,
+  listingToDraft,
+  makeCover,
   parseNumber,
   POST_STEP_LABELS,
   POST_STEPS,
@@ -427,11 +430,23 @@ function PhotosStep({ draft, set, errors }: StepProps) {
           {draft.photos.map((p, i) => (
             <View key={p.key} style={styles.photoTile}>
               <Image
-                source={{ uri: p.image.uri }}
+                source={{ uri: resolveMediaUrl(p.image.uri) }}
                 style={StyleSheet.absoluteFill}
                 contentFit="cover"
               />
-              {i === 0 && <Text style={styles.cover}>Cover</Text>}
+              {i === 0 ? (
+                <Text style={styles.cover}>Cover</Text>
+              ) : (
+                <Pressable
+                  onPress={() => set({ photos: makeCover(draft.photos, p.key) })}
+                  style={styles.makeCover}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Make photo ${i + 1} the cover`}
+                  hitSlop={4}
+                >
+                  <Text style={styles.makeCoverText}>Make cover</Text>
+                </Pressable>
+              )}
               <Pressable
                 onPress={() => set({ photos: draft.photos.filter((x) => x.key !== p.key) })}
                 style={styles.remove}
@@ -489,16 +504,36 @@ const STEP_TITLES = {
   photos: 'Photos & title',
 };
 
-/** Post A — 5 step ka wizard */
+/** Post A — 5 step ka wizard. `?edit=<id>` = apni listing edit (wahi steps, pehle se bhare) */
 export default function PostPropertyScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { api } = useAuth();
+  const { edit: editId } = useLocalSearchParams<{ edit?: string }>();
   const [draft, setDraft] = useState<PostDraft>(emptyDraft);
+  const [loadState, setLoadState] = useState<'loading' | 'ready' | 'error'>(
+    editId ? 'loading' : 'ready',
+  );
   const [stepIndex, setStepIndex] = useState(0);
   const [showErrors, setShowErrors] = useState(false);
   const [submitting, setSubmitting] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!editId) return;
+    let alive = true;
+    api
+      .getListing(editId)
+      .then((l) => {
+        if (!alive) return;
+        setDraft(listingToDraft(l));
+        setLoadState('ready');
+      })
+      .catch(() => alive && setLoadState('error'));
+    return () => {
+      alive = false;
+    };
+  }, [api, editId]);
 
   const step = POST_STEPS[stepIndex]!;
   const last = stepIndex === POST_STEPS.length - 1;
@@ -517,17 +552,24 @@ export default function PostPropertyScreen() {
         photos[i] = { ...photos[i]!, uploaded: await uploadPhoto(api, photos[i]!.image) };
         setDraft((d) => ({ ...d, photos: [...photos] }));
       }
-      setSubmitting('Posting listing…');
-      await api.createListing(
-        draftToInput(
-          { ...draft, photos },
-          photos.map((p) => p.uploaded as ListingPhotoInput),
-        ),
+      const input = draftToInput(
+        { ...draft, photos },
+        photos.map((p) => p.uploaded as ListingPhotoInput),
       );
-      router.replace('/');
+      if (editId) {
+        setSubmitting('Saving changes…');
+        await api.updateListing(editId, input);
+        router.back();
+      } else {
+        setSubmitting('Posting listing…');
+        await api.createListing(input);
+        router.replace('/');
+      }
     } catch (e) {
       setSubmitError(
-        e instanceof ApiError ? e.message : "Couldn't post. Check your connection and try again.",
+        e instanceof ApiError
+          ? e.message
+          : `Couldn't ${editId ? 'save' : 'post'}. Check your connection and try again.`,
       );
     } finally {
       setSubmitting(null);
@@ -563,24 +605,34 @@ export default function PostPropertyScreen() {
           <Ionicons name="close" size={26} color={colors.text} />
         </Pressable>
         <Text style={styles.headerTitle} accessibilityRole="header">
-          Post property
+          {editId ? 'Edit property' : 'Post property'}
         </Text>
         <Text style={styles.headerStep}>{`${stepIndex + 1}/${POST_STEPS.length}`}</Text>
       </View>
       <StepProgress labels={POST_STEPS.map((s) => POST_STEP_LABELS[s])} current={stepIndex} />
 
-      <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
-        <View style={{ gap: 2 }}>
-          <Text style={styles.stepTitle}>{STEP_TITLES[step]}</Text>
-          {draft.listingType && draft.propertyType && step !== 'type' && (
-            <Text
-              style={styles.hint}
-            >{`${PROPERTY_TYPE_LABELS[draft.propertyType]} · ${LISTING_TYPE_LABELS[draft.listingType]}`}</Text>
+      {loadState !== 'ready' ? (
+        <View style={styles.loading}>
+          {loadState === 'loading' ? (
+            <ActivityIndicator color={colors.primary} />
+          ) : (
+            <Text style={styles.submitError}>Couldn&apos;t load this listing. Try again.</Text>
           )}
         </View>
-        <StepBody draft={draft} set={set} errors={errors} />
-        {submitError && <Text style={styles.submitError}>{submitError}</Text>}
-      </ScrollView>
+      ) : (
+        <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+          <View style={{ gap: 2 }}>
+            <Text style={styles.stepTitle}>{STEP_TITLES[step]}</Text>
+            {draft.listingType && draft.propertyType && step !== 'type' && (
+              <Text
+                style={styles.hint}
+              >{`${PROPERTY_TYPE_LABELS[draft.propertyType]} · ${LISTING_TYPE_LABELS[draft.listingType]}`}</Text>
+            )}
+          </View>
+          <StepBody draft={draft} set={set} errors={errors} />
+          {submitError && <Text style={styles.submitError}>{submitError}</Text>}
+        </ScrollView>
+      )}
 
       <View style={[styles.footer, { paddingBottom: insets.bottom + spacing.md }]}>
         <Pressable
@@ -593,9 +645,10 @@ export default function PostPropertyScreen() {
         </Pressable>
         <View style={{ flex: 1 }}>
           <PrimaryButton
-            title={last ? 'Post listing' : 'Next'}
+            title={last ? (editId ? 'Save changes' : 'Post listing') : 'Next'}
             onPress={next}
             loading={!!submitting}
+            disabled={loadState !== 'ready'}
           />
         </View>
       </View>
@@ -654,6 +707,17 @@ const styles = StyleSheet.create({
     borderRadius: 4,
     overflow: 'hidden',
   },
+  makeCover: {
+    position: 'absolute',
+    left: 6,
+    bottom: 6,
+    backgroundColor: 'rgba(17,27,33,0.65)',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+  },
+  makeCoverText: { color: colors.headerText, fontSize: 10, fontWeight: '700' },
+  loading: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.xl },
   remove: {
     position: 'absolute',
     top: 6,

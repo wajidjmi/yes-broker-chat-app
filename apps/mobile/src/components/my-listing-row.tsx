@@ -17,12 +17,13 @@ interface Props {
   onOpen: (l: MyListing) => void;
   onSetStatus: (l: MyListing, status: 'active' | 'sold' | 'rented') => void;
   onShare?: (l: MyListing) => void;
+  onEdit: (l: MyListing) => void;
 }
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 /** Profile C: meri listing — status, views / leads, aur Mark sold / Make live */
-function MyListingRowBase({ listing: l, busy, onOpen, onSetStatus, onShare }: Props) {
+function MyListingRowBase({ listing: l, busy, onOpen, onSetStatus, onShare, onEdit }: Props) {
   const live = l.status === 'active';
   const closeTo = closedStatusFor(l.listingType);
 
@@ -69,6 +70,14 @@ function MyListingRowBase({ listing: l, busy, onOpen, onSetStatus, onShare }: Pr
           <ActivityIndicator color={colors.primary} />
         ) : live ? (
           <>
+            <Pressable
+              onPress={() => onEdit(l)}
+              accessibilityRole="button"
+              accessibilityLabel={`Edit: ${l.title}`}
+              hitSlop={6}
+            >
+              <Text style={styles.action}>Edit</Text>
+            </Pressable>
             {onShare && (
               <Pressable
                 onPress={() => onShare(l)}

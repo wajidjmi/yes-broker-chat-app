@@ -10,10 +10,10 @@ describe('ChoiceChips', () => {
   it('chuna hua option selected dikhta hai', async () => {
     await render(<ChoiceChips label="Type" options={options} value="rent" onChange={jest.fn()} />);
     expect(screen.getByRole('radio', { name: 'Rent' }).props.accessibilityState).toMatchObject({
-      selected: true,
+      checked: true,
     });
     expect(screen.getByRole('radio', { name: 'Sale' }).props.accessibilityState).toMatchObject({
-      selected: false,
+      checked: false,
     });
   });
 

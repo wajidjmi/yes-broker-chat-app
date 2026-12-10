@@ -21,6 +21,73 @@ type ListingRow = Listing & { posterName: string | null; posterRole: User['role'
 const POINT = (lat: number, lng: number) =>
   sql`ST_SetSRID(ST_MakePoint(${lng}, ${lat}), 4326)::geography`;
 
+type Tx = Parameters<Parameters<Database['transaction']>[0]>[0];
+
+/**
+ * Input → table columns. Create aur edit dono yahi use karte hain.
+ * Optional field khaali = NULL (edit pe purani value hat jaati hai — poora form hi nayi value hai).
+ */
+function listingColumns(input: CreateListing) {
+  return {
+    listingType: input.listingType,
+    propertyType: input.propertyType,
+    title: input.title,
+    description: input.description ?? null,
+    bhk: input.bhk ?? null,
+    areaValue: input.area.value,
+    areaUnit: input.area.unit,
+    areaKind: input.area.kind,
+    areaSqft: toSqft(input.area.value, input.area.unit),
+    pricePerSqft: pricePerSqft(input.price, input.area),
+    plotLengthFt: input.plotDimensions?.lengthFt ?? null,
+    plotWidthFt: input.plotDimensions?.widthFt ?? null,
+    floor: input.floor ?? null,
+    totalFloors: input.totalFloors ?? null,
+    hasLift: input.hasLift ?? null,
+    roadWidthFt: input.roadWidthFt ?? null,
+    isCornerPlot: input.isCornerPlot,
+    facing: input.facing ?? null,
+    price: input.price,
+    isNegotiable: input.isNegotiable,
+    maintenanceMonthly: input.maintenanceMonthly ?? null,
+    securityDeposit: input.securityDeposit ?? null,
+    furnishing: input.furnishing ?? null,
+    possession: input.possession ?? null,
+    possessionDate: input.possessionDate ?? null,
+    ownership: input.ownership ?? null,
+    propertyAgeYears: input.propertyAgeYears ?? null,
+    reraNumber: input.reraNumber ?? null,
+    parkingCount: input.parkingCount ?? null,
+    availableFrom: input.availableFrom ?? null,
+    preferredTenants: input.preferredTenants ?? null,
+    petsAllowed: input.petsAllowed ?? null,
+    location: { x: input.location.lng, y: input.location.lat },
+    address: input.location.address,
+    locality: input.location.locality,
+    city: input.location.city,
+    pincode: input.location.pincode,
+    landmark: input.location.landmark ?? null,
+  };
+}
+
+/** Photos us order mein (pehli = cover) — purani hata ke nayi list */
+async function replacePhotos(tx: Tx, listingId: string, photos: CreateListing['photos']) {
+  await tx
+    .delete(listingMedia)
+    .where(and(eq(listingMedia.listingId, listingId), eq(listingMedia.kind, 'photo')));
+  if (!photos.length) return;
+  await tx.insert(listingMedia).values(
+    photos.map((p, i) => ({
+      listingId,
+      kind: 'photo' as const,
+      url: p.url,
+      width: p.width,
+      height: p.height,
+      sortOrder: i,
+    })),
+  );
+}
+
 /** Listing save karo (photos ke saath, ek transaction mein). Rate/sqft aur normalized area yahin bante hain. */
 export async function createListing(
   db: Database,
@@ -30,64 +97,35 @@ export async function createListing(
   const id = await db.transaction(async (tx) => {
     const [row] = await tx
       .insert(listings)
-      .values({
-        postedBy,
-        listingType: input.listingType,
-        propertyType: input.propertyType,
-        title: input.title,
-        description: input.description,
-        bhk: input.bhk,
-        areaValue: input.area.value,
-        areaUnit: input.area.unit,
-        areaKind: input.area.kind,
-        areaSqft: toSqft(input.area.value, input.area.unit),
-        pricePerSqft: pricePerSqft(input.price, input.area),
-        plotLengthFt: input.plotDimensions?.lengthFt,
-        plotWidthFt: input.plotDimensions?.widthFt,
-        floor: input.floor,
-        totalFloors: input.totalFloors,
-        hasLift: input.hasLift,
-        roadWidthFt: input.roadWidthFt,
-        isCornerPlot: input.isCornerPlot,
-        facing: input.facing,
-        price: input.price,
-        isNegotiable: input.isNegotiable,
-        maintenanceMonthly: input.maintenanceMonthly,
-        securityDeposit: input.securityDeposit,
-        furnishing: input.furnishing,
-        possession: input.possession,
-        possessionDate: input.possessionDate,
-        ownership: input.ownership,
-        propertyAgeYears: input.propertyAgeYears,
-        reraNumber: input.reraNumber,
-        parkingCount: input.parkingCount,
-        availableFrom: input.availableFrom,
-        preferredTenants: input.preferredTenants,
-        petsAllowed: input.petsAllowed,
-        location: { x: input.location.lng, y: input.location.lat },
-        address: input.location.address,
-        locality: input.location.locality,
-        city: input.location.city,
-        pincode: input.location.pincode,
-        landmark: input.location.landmark,
-      })
+      .values({ postedBy, ...listingColumns(input) })
       .returning({ id: listings.id });
-
-    if (input.photos.length) {
-      await tx.insert(listingMedia).values(
-        input.photos.map((p, i) => ({
-          listingId: row!.id,
-          kind: 'photo' as const,
-          url: p.url,
-          width: p.width,
-          height: p.height,
-          sortOrder: i,
-        })),
-      );
-    }
+    await replacePhotos(tx, row!.id, input.photos);
     return row!.id;
   });
   return (await getListing(db, id))!;
+}
+
+export type UpdateListingResult =
+  { ok: true; listing: ListingDetail } | { ok: false; reason: 'not_found' | 'forbidden' };
+
+/** Apni listing edit: poora form dobara (wahi validation), photos nayi list. Status, views, post date same. */
+export async function updateListing(
+  db: Database,
+  userId: string,
+  listingId: string,
+  input: CreateListing,
+): Promise<UpdateListingResult> {
+  const [row] = await db
+    .select({ postedBy: listings.postedBy, status: listings.status })
+    .from(listings)
+    .where(eq(listings.id, listingId));
+  if (!row || row.status === 'removed') return { ok: false, reason: 'not_found' };
+  if (row.postedBy !== userId) return { ok: false, reason: 'forbidden' };
+  await db.transaction(async (tx) => {
+    await tx.update(listings).set(listingColumns(input)).where(eq(listings.id, listingId));
+    await replacePhotos(tx, listingId, input.photos);
+  });
+  return { ok: true, listing: (await getListing(db, listingId))! };
 }
 
 // ---------- Feed / search (keyset pagination) ----------

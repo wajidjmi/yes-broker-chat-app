@@ -164,6 +164,7 @@ export default function ProfileScreen() {
             onOpen={(l) => router.push(`/listing/${l.id}`)}
             onSetStatus={(l, s) => void setStatus(l, s)}
             onShare={canShare() ? (l) => void shareListing(l) : undefined}
+            onEdit={(l) => router.push(`/post?edit=${l.id}`)}
           />
         )}
         ItemSeparatorComponent={() => <View style={{ height: 10 }} />}

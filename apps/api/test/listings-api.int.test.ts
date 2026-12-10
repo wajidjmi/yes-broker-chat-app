@@ -231,6 +231,38 @@ describe('search, views, my listings, status', () => {
       .expect(404);
   });
 
+  it('PUT edit: apni listing badlo (photo ke saath); doosre ki 403, galat data 400', async () => {
+    const broker = await login(app);
+    const other = await login(app);
+    const listing = await postListing(broker);
+    const url = `/v1/listings/${listing.id}`;
+    const city = listing.city;
+    const photo = await http()
+      .post('/v1/media')
+      .set(broker.auth)
+      .attach('file', TINY_PNG, 'new.png')
+      .expect(201);
+
+    const edited = await http()
+      .put(url)
+      .set(broker.auth)
+      .send({ ...listingBody(city, [{ url: photo.body.url }]), price: 17_500_000 })
+      .expect(200);
+    expect(edited.body).toMatchObject({ id: listing.id, price: 17_500_000, photoCount: 1 });
+
+    await http().put(url).set(other.auth).send(listingBody(city)).expect(403);
+    await http()
+      .put(url)
+      .set(broker.auth)
+      .send({ ...listingBody(city), price: -1 })
+      .expect(400);
+    await http()
+      .put(`/v1/listings/${randomUUID()}`)
+      .set(broker.auth)
+      .send(listingBody(city))
+      .expect(404);
+  });
+
   it('/me role aur company deta hai', async () => {
     const user = await login(app);
     await http()

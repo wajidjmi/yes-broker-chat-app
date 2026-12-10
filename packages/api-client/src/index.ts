@@ -95,6 +95,9 @@ export function createApiClient({ baseUrl, getToken, fetch: fetchFn = fetch }: A
     getListing: (id: string) => request<ListingDetail>('GET', `/v1/listings/${id}`),
     createListing: (input: z.input<typeof createListingSchema>) =>
       request<ListingDetail>('POST', '/v1/listings', input),
+    /** Apni listing edit — poora form (create jaisa) */
+    updateListing: (id: string, input: z.input<typeof createListingSchema>) =>
+      request<ListingDetail>('PUT', `/v1/listings/${id}`, input),
     /** FormData mein "file" field (photo). Returns `{ url: "/uploads/…" }` */
     uploadMedia: (form: FormData) => request<{ url: string }>('POST', '/v1/media', form),
 

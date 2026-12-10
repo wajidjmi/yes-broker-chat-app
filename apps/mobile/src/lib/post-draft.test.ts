@@ -1,7 +1,10 @@
 import { createListingSchema } from '@yes-broker/schemas';
+import { listingDetail } from '@/test/fixtures';
 import {
   draftToInput,
   emptyDraft,
+  listingToDraft,
+  makeCover,
   parseNumber,
   stepErrors,
   suggestedTitle,
@@ -146,5 +149,68 @@ describe('suggestedTitle', () => {
       suggestedTitle(flatDraft({ propertyType: 'plot', areaValue: '200', areaUnit: 'gaj' })),
     ).toBe('Plot 200 gaj in Sector 49');
     expect(suggestedTitle(emptyDraft())).toBe('');
+  });
+});
+
+describe('listingToDraft (edit)', () => {
+  const saved = listingDetail({
+    title: '3 BHK Flat in Sector 49',
+    description: 'Park facing',
+    possession: 'ready_to_move',
+    reraNumber: 'RERA-GGM-1',
+    parkingCount: 2,
+    photos: [
+      { url: '/uploads/a.jpg', width: 800, height: 600 },
+      { url: '/uploads/b.jpg', width: null, height: null },
+    ],
+  });
+
+  it('saare fields bhar jaate hain; photos pehle se uploaded', () => {
+    const d = listingToDraft(saved);
+    expect(d).toMatchObject({
+      listingType: 'sale',
+      bhk: 3,
+      areaValue: '1650',
+      floor: '4',
+      price: '18500000',
+      maintenanceMonthly: '4500',
+      securityDeposit: '',
+      facing: 'east',
+      title: '3 BHK Flat in Sector 49',
+      description: 'Park facing',
+    });
+    expect(d.photos.map((p) => p.uploaded)).toEqual([
+      { url: '/uploads/a.jpg', width: 800, height: 600 },
+      { url: '/uploads/b.jpg' },
+    ]);
+    expect(stepErrors(d, 'photos')).toEqual({});
+  });
+
+  it('wapas input: wizard ke bahar wale fields (RERA, parking, lift…) mit-te nahi', () => {
+    const d = listingToDraft(saved);
+    const input = draftToInput(
+      d,
+      d.photos.map((p) => p.uploaded!),
+    );
+    expect(createListingSchema.safeParse(input).success).toBe(true);
+    expect(input).toMatchObject({
+      possession: 'ready_to_move',
+      reraNumber: 'RERA-GGM-1',
+      parkingCount: 2,
+      hasLift: true,
+      price: 18_500_000,
+    });
+    expect(input).not.toHaveProperty('ownership');
+  });
+});
+
+describe('makeCover', () => {
+  it('chuni photo pehle, baaki ka order same', () => {
+    const photos = ['a', 'b', 'c'].map((k) => ({
+      key: k,
+      image: { uri: k, width: 1, height: 1 },
+    }));
+    expect(makeCover(photos, 'c').map((p) => p.key)).toEqual(['c', 'a', 'b']);
+    expect(makeCover(photos, 'x')).toBe(photos);
   });
 });
