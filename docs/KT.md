@@ -7,7 +7,7 @@
 > ye doc padhte hue code kholte jao — har section mein file ka path diya hai.
 >
 > **Ye doc zinda hai:** Har naye feature ke saath update hota hai. PDF dobara banane ke liye: `pnpm docs:pdf`
-> (→ `docs/KT.pdf`). Last update: **2026-12-10**.
+> (→ `docs/KT.pdf`). Last update: **2026-12-10** (UI designs final).
 
 ---
 
@@ -30,7 +30,8 @@ Ek hi codebase se **Android, iPhone, Website** (aur baad mein Desktop) app banti
 | Database schema (users, listings, chat)    | ✅ Done      | `packages/db`                                            |
 | OTP login (dev mode: 123456)               | ✅ Done      | `apps/api/src/auth`                                      |
 | Real-time 1:1 chat (ticks, typing, online) | ✅ Done      | `apps/chat-gateway`, `packages/chat-core`, `apps/mobile` |
-| Listing post / search / map                | ⏳ Next      | Schema ready, API + screens baaki                        |
+| UI design (5 screens final)                | ✅ Done      | Design canvas — link `docs/DECISIONS.md` mein            |
+| Listing post / search / map                | ⏳ Next      | Schema ready, API + screens baaki (design final)         |
 | Photos in chat, push notifications         | ⏳ Baaki     | —                                                        |
 | Website (Next.js), Desktop                 | ⏳ Baad mein | —                                                        |
 
@@ -450,7 +451,9 @@ Har layer apni jagah, har layer ka apna test — yahi **component-based + DRY** 
 
 1. Outbox ko phone mein save karna (expo-sqlite) — app band hone pe bhi pending messages bachein
 2. Chat mein photo + property card
-3. Phase 1: property post (saare fields + photos + map pin), feed, filters, "near me", listing detail
+3. Phase 1: property post (saare fields + photos + map pin), feed, filters, "near me", listing detail —
+   final designs: Home B (photo cards), Search A (list + chips), Listing B (WhatsApp info style),
+   Post A (step-by-step wizard), Profile C (business dashboard)
 4. Push notifications (development build)
 5. Load testing (k6) — 1k → 10k → 50k connections
 6. Beta: 50 brokers
