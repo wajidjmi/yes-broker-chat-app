@@ -38,7 +38,7 @@ describe('ListingCard', () => {
     expect(screen.getByText('3 BHK')).toBeTruthy();
     expect(screen.getByText('1,650 sqft')).toBeTruthy();
     expect(screen.getByText('4 / 12')).toBeTruthy();
-    expect(screen.getByText('Ramesh · Broker · 2h')).toBeTruthy();
+    expect(screen.getByText('Ramesh · Broker · Posted 2h ago')).toBeTruthy();
   });
 
   it('rent pe monthly price, rate/sqft nahi', async () => {

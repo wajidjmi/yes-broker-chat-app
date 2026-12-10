@@ -39,7 +39,13 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '@/auth/auth-context';
 import { ChoiceChips, type Choice } from '@/components/choice-chips';
-import { PrimaryButton, SecondaryButton, SwitchRow, TextField } from '@/components/form';
+import {
+  FieldError,
+  PrimaryButton,
+  SecondaryButton,
+  SwitchRow,
+  TextField,
+} from '@/components/form';
 import { StepProgress } from '@/components/step-progress';
 import { resolveMediaUrl, uploadPhoto } from '@/lib/media';
 import { CITY_PRESETS, getCurrentPlace } from '@/lib/places';
@@ -87,7 +93,7 @@ function Section({
     <View style={styles.section}>
       <Text style={styles.sectionLabel}>{label}</Text>
       {children}
-      {error ? <Text style={styles.error}>{error}</Text> : null}
+      <FieldError message={error} />
     </View>
   );
 }
@@ -135,13 +141,14 @@ function DetailsStep({ draft, set, errors }: StepProps) {
           />
         </Section>
       )}
-      <Section label="Area" error={errors['area.value']}>
+      <Section label="Size">
         <TextField
           label={land ? 'Plot area' : 'Area'}
           value={draft.areaValue}
           onChangeText={(areaValue) => set({ areaValue })}
           keyboardType="decimal-pad"
           placeholder={land ? '200' : '1650'}
+          error={errors['area.value']}
         />
         <ChoiceChips
           label="Unit"
@@ -675,7 +682,6 @@ const styles = StyleSheet.create({
   row2: { flexDirection: 'row', gap: spacing.md },
   hint: { fontSize: 13, color: colors.primary },
   or: { fontSize: 13, color: colors.textMuted, textAlign: 'center' },
-  error: { color: colors.danger, fontSize: 13 },
   photoGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   photoTile: {
     width: 100,

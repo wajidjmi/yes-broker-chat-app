@@ -4,6 +4,7 @@ import {
   formatIndianNumber,
   formatPrice,
   suggestListingTitle,
+  postedAgo,
   timeAgo,
 } from './format';
 import { FEED_CATEGORIES } from './listing-view';
@@ -61,6 +62,21 @@ describe('timeAgo', () => {
   ])('%d ms pehle → %s', (ms, out) => expect(timeAgo(ago(ms), now)).toBe(out));
 
   it('hafte se purana → date', () => expect(timeAgo('2026-11-20T10:00:00Z', now)).toBe('20 Nov'));
+});
+
+describe('postedAgo', () => {
+  const now = new Date('2026-12-10T12:00:00Z');
+  const ago = (ms: number) => new Date(now.getTime() - ms).toISOString();
+  it.each([
+    [20_000, 'Posted just now'],
+    [9 * 60_000, 'Posted 9m ago'],
+    [3 * 3_600_000, 'Posted 3h ago'],
+    [26 * 3_600_000, 'Posted yesterday'],
+    [4 * 86_400_000, 'Posted 4d ago'],
+  ])('%d ms pehle → %s', (ms, out) => expect(postedAgo(ago(ms), now)).toBe(out));
+
+  it('hafte se purana → date', () =>
+    expect(postedAgo('2026-11-20T10:00:00Z', now)).toBe('Posted 20 Nov'));
 });
 
 describe('suggestListingTitle', () => {

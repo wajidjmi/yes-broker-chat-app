@@ -6,7 +6,7 @@ import {
   formatPrice,
   isRentalListing,
   LISTING_TYPE_LABELS,
-  timeAgo,
+  postedAgo,
   USER_ROLE_LABELS,
   type ListingCard as Listing,
 } from '@yes-broker/schemas';
@@ -39,7 +39,7 @@ function ListingCardBase({ listing: l, isMine, onChat, onPress }: Props) {
   const poster = [
     l.postedBy.name ?? 'User',
     l.postedBy.role && USER_ROLE_LABELS[l.postedBy.role],
-    timeAgo(l.createdAt),
+    postedAgo(l.createdAt),
   ]
     .filter(Boolean)
     .join(' · ');
