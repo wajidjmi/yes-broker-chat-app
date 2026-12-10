@@ -3,7 +3,7 @@ import { expect, type APIRequestContext, type Browser, type Page } from '@playwr
 export const randomPhone = () => `9${String(Math.floor(Math.random() * 1e9)).padStart(9, '0')}`;
 
 /** Stack navigation mein pichhli screens bhi DOM mein rehti hain — sirf jo dikh raha hai */
-export const visible = (page: Page, text: string) =>
+export const visible = (page: Page, text: string | RegExp) =>
   page.getByText(text, { exact: true }).filter({ visible: true }).first();
 
 export const visibleLabel = (page: Page, label: string) =>

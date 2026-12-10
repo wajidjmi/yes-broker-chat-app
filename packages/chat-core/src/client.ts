@@ -14,6 +14,7 @@ import {
   upsertMessages,
   type LocalMessage,
 } from './messages';
+import { MemoryOutboxStore, type OutboxStore, type PendingMessage } from './outbox-store';
 import type { ChatTransport } from './transport';
 
 export type ConnectionState = 'connecting' | 'online' | 'offline';
@@ -43,10 +44,11 @@ export interface ChatClientOptions {
   retryBaseMs?: number;
   retryMaxMs?: number;
   random?: () => number;
+  /** Pending messages kahan save hon (app band hone pe bhi bachein). Default: memory */
+  outboxStore?: OutboxStore;
 }
 
-interface OutboxItem {
-  input: SendMessage;
+interface OutboxItem extends PendingMessage {
   attempt: number;
 }
 
@@ -60,6 +62,7 @@ const TYPING_THROTTLE_MS = 3000;
  * Guarantees:
  * - Bheja message turant dikhta hai (optimistic) aur outbox se tab tak retry hota hai jab tak server ack na de
  * - Retry pe duplicate nahi (server clientMsgId se pehchaanta hai)
+ * - Pending messages `outboxStore` mein — app band karke kholo to wapas dikhte hain aur chale jaate hain
  * - Reconnect pe chhoote messages sync, beech ka gap mile to fill
  */
 export class ChatClient {
@@ -73,7 +76,12 @@ export class ChatClient {
     activeConversationId: null,
   };
   private readonly listeners = new Set<() => void>();
-  private readonly outbox: OutboxItem[] = [];
+  private outbox: OutboxItem[] = [];
+  /** Jin chats ki history server se aa chuki (sirf pending messages wali chat "loaded" nahi) */
+  private readonly loaded = new Set<string>();
+  /** Store ke saare kaam ek line mein — pehle load, phir add/remove usi order mein */
+  private storeQueue: Promise<unknown> = Promise.resolve();
+  private restored: Promise<void> | null = null;
   private flushing = false;
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly typingTimers = new Map<string, ReturnType<typeof setTimeout>>();
@@ -90,6 +98,7 @@ export class ChatClient {
   private readonly retryBaseMs: number;
   private readonly retryMaxMs: number;
   private readonly random: () => number;
+  private readonly store: OutboxStore;
 
   constructor(options: ChatClientOptions) {
     this.userId = options.userId;
@@ -101,6 +110,7 @@ export class ChatClient {
     this.retryBaseMs = options.retryBaseMs ?? 1000;
     this.retryMaxMs = options.retryMaxMs ?? 30_000;
     this.random = options.random ?? Math.random;
+    this.store = options.outboxStore ?? new MemoryOutboxStore();
     this.bindTransport();
   }
 
@@ -123,8 +133,33 @@ export class ChatClient {
   start() {
     if (this.started) return;
     this.started = true;
+    this.restored ??= this.restoreOutbox();
     this.transport.connect();
     void this.refreshConversations();
+  }
+
+  /** Pichhli baar ke pending messages (app band ho gayi thi) — screen pe wapas, aur bhejna shuru */
+  whenRestored(): Promise<void> {
+    return this.restored ?? Promise.resolve();
+  }
+
+  private async restoreOutbox() {
+    let saved: PendingMessage[] = [];
+    const load = this.store.load().then(
+      (items) => void (saved = items),
+      () => undefined, // storage kharab — memory se kaam chalao
+    );
+    this.storeQueue = load;
+    await load;
+    const queued = new Set(this.outbox.map((i) => i.input.clientMsgId));
+    const fresh = saved.filter((p) => !queued.has(p.input.clientMsgId));
+    for (const p of fresh) this.mergeMessages(p.input.conversationId, [this.toLocal(p)]);
+    this.outbox = [...fresh.map((p) => ({ ...p, attempt: 0 })), ...this.outbox];
+    void this.flush();
+  }
+
+  private persist(op: (store: OutboxStore) => Promise<void>) {
+    this.storeQueue = this.storeQueue.then(() => op(this.store)).catch(() => undefined);
   }
 
   stop() {
@@ -163,7 +198,8 @@ export class ChatClient {
 
   async openConversation(conversationId: string) {
     this.set({ activeConversationId: conversationId });
-    if (!this.state.messages[conversationId]) {
+    if (!this.loaded.has(conversationId)) {
+      this.loaded.add(conversationId);
       const latest = await this.api.listMessages(conversationId, { limit: PAGE });
       this.mergeMessages(conversationId, latest.map(fromServer));
       this.set({ hasOlder: { ...this.state.hasOlder, [conversationId]: latest.length === PAGE } });
@@ -197,11 +233,10 @@ export class ChatClient {
     const msg = this.state.messages[conversationId]?.find((m) => m.clientMsgId === clientMsgId);
     if (!msg?.failed || msg.type !== 'text' || !msg.body) return;
     this.mergeMessages(conversationId, [{ ...msg, failed: false }]);
-    this.outbox.push({
+    this.queue({
       input: { type: 'text', conversationId, clientMsgId, body: msg.body },
-      attempt: 0,
+      createdAt: msg.createdAt,
     });
-    void this.flush();
   }
 
   setTyping(conversationId: string, isTyping: boolean) {
@@ -213,7 +248,19 @@ export class ChatClient {
   }
 
   private enqueue(input: SendMessage) {
-    const local: LocalMessage = {
+    const pending: PendingMessage = { input, createdAt: this.now().toISOString() };
+    this.mergeMessages(input.conversationId, [this.toLocal(pending)]);
+    this.queue(pending);
+  }
+
+  private queue(pending: PendingMessage) {
+    this.outbox.push({ ...pending, attempt: 0 });
+    this.persist((s) => s.add(pending));
+    void this.flush();
+  }
+
+  private toLocal({ input, createdAt }: PendingMessage): LocalMessage {
+    return {
       id: input.clientMsgId,
       conversationId: input.conversationId,
       seq: null,
@@ -222,11 +269,14 @@ export class ChatClient {
       type: input.type,
       body: input.type === 'text' ? input.body : null,
       payload: null,
-      createdAt: this.now().toISOString(),
+      createdAt,
     };
-    this.mergeMessages(input.conversationId, [local]);
-    this.outbox.push({ input, attempt: 0 });
-    void this.flush();
+  }
+
+  /** Outbox se nikalo (server ne le liya ya hamesha ke liye reject) */
+  private dequeue() {
+    const item = this.outbox.shift();
+    if (item) this.persist((s) => s.remove(item.input.clientMsgId));
   }
 
   /** Outbox ek-ek karke, order mein. Network gaya to ruk jaata hai, wapas aane pe chal padta hai. */
@@ -244,14 +294,14 @@ export class ChatClient {
           return;
         }
         if (ack.ok) {
-          this.outbox.shift();
+          this.dequeue();
           this.onServerMessage(ack.message);
         } else if (ack.code === 'internal') {
           this.scheduleRetry(item);
           return;
         } else {
           // invalid / forbidden — retry se theek nahi hoga
-          this.outbox.shift();
+          this.dequeue();
           this.markFailed(item.input);
         }
       }
@@ -302,7 +352,7 @@ export class ChatClient {
     void this.flush();
     await Promise.all([
       this.refreshConversations().catch(() => undefined),
-      ...Object.keys(this.state.messages).map((id) => this.fetchAfter(id).catch(() => undefined)),
+      ...[...this.loaded].map((id) => this.fetchAfter(id).catch(() => undefined)),
     ]);
   }
 
@@ -342,10 +392,14 @@ export class ChatClient {
       });
     }
 
+    // Chat khuli nahi par list hai (app restart ke pending messages) — tab bhi daalo, warna 🕓 atka rahe
     const loaded = this.state.messages[conversationId];
     if (loaded) {
-      // Gap check aur "kahaan se laana hai" — naya message daalne se PEHLE
-      const gapAfter = hasGapBefore(loaded, message.seq) ? maxSeq(loaded) : null;
+      // Gap check aur "kahaan se laana hai" — naya message daalne se PEHLE (sirf poori history wali chat)
+      const gapAfter =
+        this.loaded.has(conversationId) && hasGapBefore(loaded, message.seq)
+          ? maxSeq(loaded)
+          : null;
       this.mergeMessages(conversationId, [fromServer(message)]);
       if (gapAfter !== null) void this.fetchAfter(conversationId, gapAfter).catch(() => undefined);
     }
