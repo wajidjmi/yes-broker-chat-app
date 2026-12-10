@@ -48,7 +48,7 @@ function ChatListItemBase({ conversation, myUserId, isTyping, onPress }: Props) 
               <>
                 {mine && last && <MessageTicks status={tickStatus({ ...last }, conversation)} />}
                 <Text style={styles.previewText} numberOfLines={1}>
-                  {last?.body ?? 'Chat shuru karo'}
+                  {last?.body ?? 'Start chatting'}
                 </Text>
               </>
             )}

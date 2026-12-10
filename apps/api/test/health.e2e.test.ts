@@ -1,5 +1,5 @@
 import 'reflect-metadata';
-import type { INestApplication } from '@nestjs/common';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -23,13 +23,13 @@ async function createApp(execute: () => Promise<unknown>) {
     .overrideProvider(DB)
     .useValue(fakeDb)
     .compile();
-  const app = configureApp(moduleRef.createNestApplication());
+  const app = configureApp(moduleRef.createNestApplication<NestExpressApplication>());
   await app.init();
   return app;
 }
 
 describe('GET /health', () => {
-  let app: INestApplication | undefined;
+  let app: NestExpressApplication | undefined;
   afterEach(async () => app?.close());
 
   it('DB chal raha ho to 200 deta hai', async () => {

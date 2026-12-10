@@ -36,6 +36,19 @@ export const listingLocationSchema = latLngSchema.and(
   }),
 );
 
+/** Apne server pe upload hui photo (`/uploads/…`) ya kisi CDN ka https link */
+export const listingPhotoSchema = z.object({
+  url: z
+    .string()
+    .max(500)
+    .refine((u) => /^\/uploads\/[\w.-]+$/.test(u) || /^https:\/\//.test(u), 'Invalid photo URL'),
+  width: z.int().positive().optional(),
+  height: z.int().positive().optional(),
+});
+export type ListingPhotoInput = z.output<typeof listingPhotoSchema>;
+
+export const MAX_LISTING_PHOTOS = 20;
+
 export const createListingSchema = z
   .object({
     listingType: z.enum(LISTING_TYPES),
@@ -82,29 +95,30 @@ export const createListingSchema = z
     petsAllowed: z.boolean().optional(),
 
     location: listingLocationSchema,
+    photos: z.array(listingPhotoSchema).max(MAX_LISTING_PHOTOS).default([]),
   })
   .superRefine((l, ctx) => {
     const issue = (path: string, message: string) =>
       ctx.addIssue({ code: 'custom', path: [path], message });
 
     if (isResidentialUnit(l.propertyType) && l.bhk === undefined) {
-      issue('bhk', 'Is property type ke liye BHK batana zaroori hai');
+      issue('bhk', 'BHK is required for this property type');
     }
     if (isLand(l.propertyType)) {
-      if (l.bhk !== undefined) issue('bhk', 'Plot/land mein BHK nahi hota');
-      if (l.floor !== undefined) issue('floor', 'Plot/land mein floor nahi hota');
+      if (l.bhk !== undefined) issue('bhk', 'Plots and land cannot have a BHK');
+      if (l.floor !== undefined) issue('floor', 'Plots and land cannot have a floor');
     }
     if (l.floor !== undefined && l.totalFloors !== undefined && l.floor > l.totalFloors) {
-      issue('floor', 'Floor, total floors se zyada nahi ho sakta');
+      issue('floor', 'Floor cannot be higher than total floors');
     }
     if (!isRentalListing(l.listingType)) {
       if (l.securityDeposit !== undefined)
-        issue('securityDeposit', 'Deposit sirf rent/lease/PG mein hota hai');
+        issue('securityDeposit', 'Security deposit only applies to rent, lease or PG');
       if (l.preferredTenants !== undefined)
-        issue('preferredTenants', 'Tenant preference sirf rent/lease/PG mein hoti hai');
+        issue('preferredTenants', 'Tenant preference only applies to rent, lease or PG');
     }
     if (l.possession === 'under_construction' && !l.possessionDate) {
-      issue('possessionDate', 'Under construction ke liye possession date daalo');
+      issue('possessionDate', 'Possession date is required for under-construction property');
     }
   });
 

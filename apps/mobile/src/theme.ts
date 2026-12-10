@@ -19,6 +19,18 @@ export const colors = {
   inputBackground: '#F0F2F5',
   daySeparator: '#E1F2FB',
   banner: '#FFF4C2',
+
+  /** Chuna hua chip / category */
+  mint: '#D9FDD3',
+  mintText: '#075247',
+  /** Feed jaisi screens ka halka background */
+  screen: '#F7F8FA',
+  /** Photo na ho to */
+  photoPlaceholder: '#DCE9E5',
+  photoPlaceholderText: '#5D7A72',
+  tagInfoBg: '#E1F2FB',
+  tagInfoText: '#1A6FA0',
+  tagWarnText: '#7A5B00',
 } as const;
 
 export const spacing = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24 } as const;

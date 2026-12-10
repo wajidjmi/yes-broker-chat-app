@@ -11,7 +11,7 @@ import { colors, spacing } from '@/theme';
 type Step = 'phone' | 'otp' | 'name';
 
 const errorMessage = (e: unknown) =>
-  e instanceof ApiError ? e.message : 'Server se connect nahi ho paaya. API chal rahi hai?';
+  e instanceof ApiError ? e.message : "Couldn't reach the server. Is the API running?";
 
 export default function LoginScreen() {
   const { api, signIn, updateUser } = useAuth();
@@ -68,9 +68,9 @@ export default function LoginScreen() {
         <View style={styles.header}>
           <Text style={styles.brand}>Yes Broker</Text>
           <Text style={styles.subtitle}>
-            {step === 'phone' && 'Apna mobile number daalo'}
-            {step === 'otp' && `+91 ${phone.replace(/\D/g, '').slice(-10)} pe OTP bheja hai`}
-            {step === 'name' && 'Aapka naam kya hai?'}
+            {step === 'phone' && 'Enter your mobile number'}
+            {step === 'otp' && `OTP sent to +91 ${phone.replace(/\D/g, '').slice(-10)}`}
+            {step === 'name' && "What's your name?"}
           </Text>
         </View>
 
@@ -104,14 +104,14 @@ export default function LoginScreen() {
               />
               {DEV_OTP_HINT && (
                 <Text style={styles.hint}>
-                  Local testing: OTP {DEV_OTP_HINT} hai (SMS nahi jaata)
+                  Local testing: the OTP is {DEV_OTP_HINT} (no SMS is sent)
                 </Text>
               )}
             </>
           )}
           {step === 'name' && (
             <TextField
-              label="Naam"
+              label="Name"
               value={name}
               onChangeText={setName}
               placeholder="Ramesh Kumar"
@@ -124,7 +124,7 @@ export default function LoginScreen() {
         </View>
 
         {step === 'phone' && (
-          <PrimaryButton title="OTP bhejo" onPress={requestOtp} loading={loading} />
+          <PrimaryButton title="Send OTP" onPress={requestOtp} loading={loading} />
         )}
         {step === 'otp' && (
           <PrimaryButton
@@ -136,7 +136,7 @@ export default function LoginScreen() {
         )}
         {step === 'name' && (
           <PrimaryButton
-            title="Shuru karo"
+            title="Get started"
             onPress={saveName}
             loading={loading}
             disabled={name.trim().length < 2}

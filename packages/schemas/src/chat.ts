@@ -68,10 +68,16 @@ export function messageContent(input: SendMessage): {
 
 // ---------- REST inputs ----------
 
-export const startConversationSchema = z.object({
-  phone: indianPhoneSchema,
-  listingId: z.uuid().optional(),
-});
+/** Number se chat, ya listing pe "Chat" dabao (tab uske poster se chat) */
+export const startConversationSchema = z
+  .object({
+    phone: indianPhoneSchema.optional(),
+    listingId: z.uuid().optional(),
+  })
+  .refine((d) => d.phone !== undefined || d.listingId !== undefined, {
+    message: 'A phone number or listing is required',
+    path: ['phone'],
+  });
 export type StartConversation = z.output<typeof startConversationSchema>;
 
 export const MESSAGE_PAGE_MAX = 100;

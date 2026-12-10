@@ -77,13 +77,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
 export function useAuth(): AuthContextValue {
   const ctx = useContext(AuthContext);
-  if (!ctx) throw new Error('useAuth ko AuthProvider ke andar use karo');
+  if (!ctx) throw new Error('useAuth must be used inside AuthProvider');
   return ctx;
 }
 
 /** Sirf logged-in screens mein */
 export function useSession() {
   const { state } = useAuth();
-  if (state.status !== 'signedIn') throw new Error('Logged in nahi hai');
+  if (state.status !== 'signedIn') throw new Error('Not signed in');
   return state;
 }

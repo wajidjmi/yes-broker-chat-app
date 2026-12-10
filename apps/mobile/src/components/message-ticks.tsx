@@ -6,11 +6,11 @@ const ICONS: Record<
   TickStatus,
   { name: keyof typeof Ionicons.glyphMap; color: string; label: string }
 > = {
-  pending: { name: 'time-outline', color: colors.textMuted, label: 'Bhej rahe hain' },
+  pending: { name: 'time-outline', color: colors.textMuted, label: 'Sending' },
   sent: { name: 'checkmark', color: colors.textMuted, label: 'Sent' },
   delivered: { name: 'checkmark-done', color: colors.textMuted, label: 'Delivered' },
   read: { name: 'checkmark-done', color: colors.tickRead, label: 'Read' },
-  failed: { name: 'alert-circle', color: colors.danger, label: 'Nahi gaya' },
+  failed: { name: 'alert-circle', color: colors.danger, label: 'Failed' },
 };
 
 /** 🕓 → ✓ → ✓✓ → ✓✓ (blue) */

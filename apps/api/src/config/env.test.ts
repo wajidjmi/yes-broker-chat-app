@@ -11,6 +11,7 @@ describe('loadEnv', () => {
       HOST: '0.0.0.0',
       PORT: 5000,
       OTP_PROVIDER: 'dev',
+      UPLOAD_DIR: 'uploads',
     });
   });
 

@@ -1,7 +1,7 @@
 # 🏠 Yes Broker — Master Plan (App + Web + Desktop + Real-time Chat)
 
 > **Status (2026-12-10):** Phase 0 (foundation) + local chat MVP ready — WhatsApp jaisi 1:1 chat local pe chal rahi hai.
-> UI screens final ho gaye (design canvas link: DECISIONS.md). Agla: persistent outbox, phir Phase 1 (listings) inhi designs se.
+> Home feed + Post property (photos ke saath) + listing se Chat ban gaye (2026-12-10). Agla: Listing detail, Search, Profile.
 >
 > **Ye doc zinda hai:** har feature ke saath section 7 (Roadmap) ke checkbox update hote hain
 > (`[x]` = done, `[~]` = aadha, `[ ]` = baaki). Kya bana aur kaise — `docs/KT.md` (PDF: `docs/KT.pdf`).
@@ -236,9 +236,10 @@ Ek machine se ~50-60k connections hi bante hain, isliye bade test ke liye 3-5 ma
 ### Phase 1: Core App (Week 3–6)
 
 1. [~] Phone OTP login + roles (Owner / Broker / Buyer) — login + naam ho gaya (dev OTP 123456); MSG91 + role select baaki
-2. [ ] Property post (saare fields + photos + map pin) — validation (`packages/schemas`) + DB table ready
-3. [ ] Feed, search + filters, map view, near me — PostGIS index ready
-4. [ ] Listing detail
+2. [~] Property post — 5 step wizard (design A), saare main fields, photos upload (local disk), location GPS / city (2026-12-10). Baaki: map pe exact pin, S3
+3. [~] Home feed (design B): categories, search, city / near me, pages (2026-12-10). Baaki: Search screen (design A) + filters, map view
+4. [ ] Listing detail (design B)
+5. [ ] Profile (design C)
 
 ### Phase 2: Chat MVP (Week 5–9, Phase 1 ke saath parallel)
 

@@ -7,7 +7,9 @@ export function ConnectionBanner({ state }: { state: ConnectionState }) {
   if (state === 'online') return null;
   return (
     <View style={styles.banner} accessibilityLiveRegion="polite">
-      <Text style={styles.text}>Connecting… messages net aate hi apne aap chale jayenge</Text>
+      <Text style={styles.text}>
+        Connecting… your messages will send automatically once you're back online
+      </Text>
     </View>
   );
 }

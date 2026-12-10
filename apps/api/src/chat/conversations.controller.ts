@@ -4,6 +4,7 @@ import {
   Controller,
   ForbiddenException,
   Get,
+  NotFoundException,
   Inject,
   Param,
   Post,
@@ -13,6 +14,7 @@ import {
 import type { AccessTokenClaims } from '@yes-broker/auth';
 import {
   getConversationSummary,
+  getListing,
   getMemberIds,
   getOrCreateDirectConversation,
   listConversations,
@@ -45,17 +47,29 @@ export class ConversationsController {
     return listConversations(this.db, me.sub);
   }
 
-  /** Phone number se chat shuru karo. Woh number abhi app pe nahi hai to bhi chat ban jaati hai. */
+  /**
+   * Chat shuru karo: phone number se (woh abhi app pe nahi hai to bhi), ya listing pe "Chat" dabao —
+   * tab us listing ke poster se, aur chat ke upar woh property.
+   */
   @Post()
   async start(
     @CurrentUser() me: AccessTokenClaims,
     @Body(new ZodValidationPipe(startConversationSchema)) body: StartConversation,
   ): Promise<ConversationSummary> {
-    if (body.phone === me.phone) throw new BadRequestException('Khud se chat nahi ho sakti');
-    const other = await upsertUserByPhone(this.db, body.phone);
+    let otherId: string;
+    if (body.phone) {
+      if (body.phone === me.phone)
+        throw new BadRequestException("You can't start a chat with yourself");
+      otherId = (await upsertUserByPhone(this.db, body.phone)).id;
+    } else {
+      const listing = await getListing(this.db, body.listingId!);
+      if (!listing) throw new NotFoundException('Listing not found');
+      if (listing.postedBy.id === me.sub) throw new BadRequestException('This is your own listing');
+      otherId = listing.postedBy.id;
+    }
     const conversation = await getOrCreateDirectConversation(this.db, {
       userA: me.sub,
-      userB: other.id,
+      userB: otherId,
       listingId: body.listingId,
     });
     return (await getConversationSummary(this.db, me.sub, conversation.id))!;

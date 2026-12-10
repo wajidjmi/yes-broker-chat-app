@@ -1,42 +1,22 @@
-import 'reflect-metadata';
-import type { INestApplication } from '@nestjs/common';
-import { Test } from '@nestjs/testing';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { uniqueTestPhone } from '@yes-broker/db/testing';
 import type { AuthResponse, ConversationSummary } from '@yes-broker/schemas';
 import request from 'supertest';
-import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
-import { AppModule } from '../src/app.module';
-import { DEV_OTP } from '../src/auth/otp.provider';
-import { ENV } from '../src/config/config.module';
-import { loadEnv } from '../src/config/env';
-import { configureApp } from '../src/configure-app';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createTestApp, login as loginUser } from './helpers';
 
-let app: INestApplication;
+let app: NestExpressApplication;
 const http = () => request(app.getHttpServer());
 
 beforeAll(async () => {
-  const env = loadEnv({
-    NODE_ENV: 'test',
-    DATABASE_URL: inject('databaseUrl'),
-    JWT_SECRET: 'x'.repeat(32),
-  });
-  const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
-    .overrideProvider(ENV)
-    .useValue(env)
-    .compile();
-  app = configureApp(moduleRef.createNestApplication({ logger: false }));
-  await app.init();
+  app = await createTestApp();
 });
 
 afterAll(async () => {
   await app?.close();
 });
 
-async function login(phone = uniqueTestPhone()): Promise<AuthResponse> {
-  await http().post('/v1/auth/otp/request').send({ phone }).expect(200);
-  const res = await http().post('/v1/auth/otp/verify').send({ phone, otp: DEV_OTP }).expect(200);
-  return res.body;
-}
+const login = (phone?: string): Promise<AuthResponse> => loginUser(app, phone);
 
 describe('auth', () => {
   it('galat OTP pe 401', async () => {

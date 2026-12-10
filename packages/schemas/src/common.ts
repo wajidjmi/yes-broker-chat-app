@@ -14,14 +14,14 @@ export const latLngSchema = z
       lat <= INDIA_BOUNDS.maxLat &&
       lng >= INDIA_BOUNDS.minLng &&
       lng <= INDIA_BOUNDS.maxLng,
-    { message: 'Location India ke bahar hai (lat/lng ulta to nahi bhara?)' },
+    { message: 'Location is outside India (are lat/lng swapped?)' },
   );
 
 /** "+91 98765-43210", "09876543210", "9876543210" → "+919876543210" */
 export const indianPhoneSchema = z
   .string()
   .transform((raw) => raw.replace(/[\s-]/g, '').replace(/^(\+91|91|0)(?=\d{10}$)/, ''))
-  .pipe(z.string().regex(/^[6-9]\d{9}$/, 'Valid 10-digit Indian mobile number daalo'))
+  .pipe(z.string().regex(/^[6-9]\d{9}$/, 'Enter a valid 10-digit Indian mobile number'))
   .transform((digits) => `+91${digits}`);
 
-export const pincodeSchema = z.string().regex(/^[1-9]\d{5}$/, 'Pincode 6 digit ka hona chahiye');
+export const pincodeSchema = z.string().regex(/^[1-9]\d{5}$/, 'Pincode must be 6 digits');

@@ -3,3 +3,4 @@ export { createDb, runMigrations, MIGRATIONS_DIR, type Database } from './client
 export { sql } from 'drizzle-orm';
 export * from './repos/users';
 export * from './repos/chat';
+export * from './repos/listings';
