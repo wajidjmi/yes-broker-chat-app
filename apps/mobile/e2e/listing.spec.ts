@@ -57,7 +57,10 @@ test('broker wizard se property post karta hai (photo ke saath), buyer feed mein
 
   // Wapas Home — search pe nayi listing
   await visibleLabel(page, 'Search listings').fill(title);
-  const myCard = page.getByLabel(`${title}, ₹1.85 Cr`).filter({ visible: true });
+  const myCard = page
+    .getByTestId(/^listing-/)
+    .filter({ hasText: title })
+    .filter({ visible: true });
   await expect(myCard).toBeVisible();
   await expect(myCard.getByText('Your listing')).toBeVisible();
   await expect(myCard.locator('img')).toHaveCount(1); // photo upload hui aur dikh rahi hai
@@ -77,4 +80,6 @@ test('broker wizard se property post karta hai (photo ke saath), buyer feed mein
   ).toBeVisible();
 
   await page.screenshot({ path: 'e2e/.results/chats-after-lead.png' });
+  ramesh.expectNoDomErrors();
+  suresh.expectNoDomErrors();
 });

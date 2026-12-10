@@ -1,11 +1,19 @@
 import { randomUUID } from 'node:crypto';
-import { createListingSchema, type CreateListingInput } from '@yes-broker/schemas';
+import {
+  createListingSchema,
+  listListingsQuerySchema,
+  type CreateListingInput,
+} from '@yes-broker/schemas';
 import { afterAll, beforeAll, describe, expect, it, inject } from 'vitest';
 import {
   createDb,
   createListing,
   getListing,
+  getOrCreateDirectConversation,
   listListings,
+  listMyListings,
+  recordListingView,
+  updateListingStatus,
   upsertUserByPhone,
   updateUserProfile,
   type Database,
@@ -21,6 +29,10 @@ beforeAll(() => {
 afterAll(async () => {
   await db?.$client.end();
 });
+
+/** Asli query parsing (defaults: sort newest, limit 20) ke saath feed */
+const feed = (query: Record<string, unknown>) =>
+  listListings(db, listListingsQuerySchema.parse(query));
 
 const newBroker = async () => {
   const u = await upsertUserByPhone(db, uniqueTestPhone());
@@ -117,9 +129,9 @@ describe('listListings (feed)', () => {
     const ids: string[] = [];
     for (let i = 0; i < 5; i++) ids.push((await createListing(db, broker.id, input(city))).id);
 
-    const p1 = await listListings(db, { city, limit: 2, radiusKm: 25 });
-    const p2 = await listListings(db, { city, limit: 2, radiusKm: 25, cursor: p1.nextCursor! });
-    const p3 = await listListings(db, { city, limit: 2, radiusKm: 25, cursor: p2.nextCursor! });
+    const p1 = await feed({ city, limit: 2, radiusKm: 25 });
+    const p2 = await feed({ city, limit: 2, radiusKm: 25, cursor: p1.nextCursor! });
+    const p3 = await feed({ city, limit: 2, radiusKm: 25, cursor: p2.nextCursor! });
 
     expect([...p1.items, ...p2.items, ...p3.items].map((l) => l.id)).toEqual([...ids].reverse());
     expect(p3.nextCursor).toBeNull();
@@ -146,7 +158,7 @@ describe('listListings (feed)', () => {
       }),
     );
     const ids = async (category: 'buy' | 'rent' | 'plot') =>
-      (await listListings(db, { city, category, limit: 20, radiusKm: 25 })).items.map((l) => l.id);
+      (await feed({ city, category, limit: 20, radiusKm: 25 })).items.map((l) => l.id);
 
     expect(await ids('buy')).toEqual([sale.id]);
     expect(await ids('rent')).toEqual([rent.id]);
@@ -168,13 +180,9 @@ describe('listListings (feed)', () => {
     );
 
     expect(
-      (await listListings(db, { city, q: 'orchid', limit: 20, radiusKm: 25 })).items.map(
-        (l) => l.id,
-      ),
+      (await feed({ city, q: 'orchid', limit: 20, radiusKm: 25 })).items.map((l) => l.id),
     ).toEqual([a.id]);
-    expect((await listListings(db, { city, q: '100%', limit: 20, radiusKm: 25 })).items).toEqual(
-      [],
-    );
+    expect((await feed({ city, q: '100%', limit: 20, radiusKm: 25 })).items).toEqual([]);
   });
 
   it('"paas mein": radius ke andar wali, distance ke saath', async () => {
@@ -196,7 +204,7 @@ describe('listListings (feed)', () => {
       }),
     );
 
-    const res = await listListings(db, {
+    const res = await feed({
       city,
       lat: 28.4595,
       lng: 77.0266,
@@ -213,9 +221,150 @@ describe('listListings (feed)', () => {
     const city = uniqueCity();
     const l = await createListing(db, broker.id, input(city));
     expect(
-      (await listListings(db, { city: city.toUpperCase(), limit: 20, radiusKm: 25 })).items.map(
-        (x) => x.id,
-      ),
+      (await feed({ city: city.toUpperCase(), limit: 20, radiusKm: 25 })).items.map((x) => x.id),
     ).toEqual([l.id]);
   });
 });
+
+describe('search filters + sort', () => {
+  async function seed() {
+    const broker = await newBroker();
+    const owner = await upsertUserByPhone(db, uniqueTestPhone());
+    await updateUserProfile(db, owner.id, { name: 'Suresh Owner', role: 'owner' });
+    const city = uniqueCity();
+    const two = await createListing(
+      db,
+      broker.id,
+      input(city, {
+        bhk: 2,
+        price: 9_000_000,
+        area: { value: 1100, unit: 'sqft', kind: 'super_built_up' },
+      }),
+    );
+    const three = await createListing(
+      db,
+      owner.id,
+      input(city, { bhk: 3, price: 18_500_000, possession: 'ready_to_move' }),
+    );
+    const five = await createListing(
+      db,
+      broker.id,
+      input(city, {
+        bhk: 6,
+        price: 45_000_000,
+        area: { value: 4000, unit: 'sqft', kind: 'super_built_up' },
+      }),
+    );
+    const rent = await createListing(
+      db,
+      broker.id,
+      input(city, { listingType: 'rent', bhk: 2, price: 38_000 }),
+    );
+    return { city, two, three, five, rent };
+  }
+  const ids = (p: { items: { id: string }[] }) => p.items.map((l) => l.id);
+
+  it('BHK (5 = 5+), price range, area range', async () => {
+    const { city, two, three, five } = await seed();
+    expect(ids(await feed({ city, listingTypes: 'sale', bhk: '3,5' }))).toEqual([
+      five.id,
+      three.id,
+    ]);
+    expect(ids(await feed({ city, minPrice: '10000000', maxPrice: '20000000' }))).toEqual([
+      three.id,
+    ]);
+    expect(
+      ids(await feed({ city, listingTypes: 'sale', minAreaSqft: '1500', maxAreaSqft: '2000' })),
+    ).toEqual([three.id]);
+    expect(ids(await feed({ city, listingTypes: 'sale', maxAreaSqft: '1200' }))).toEqual([two.id]);
+  });
+
+  it('kisne post kiya (owner/broker) aur ready to move', async () => {
+    const { city, three } = await seed();
+    expect(ids(await feed({ city, postedBy: 'owner' }))).toEqual([three.id]);
+    expect(ids(await feed({ city, readyToMove: 'true' }))).toEqual([three.id]);
+  });
+
+  it('price low→high aur high→low, pages ke saath (repeat/miss nahi)', async () => {
+    const { city, two, three, five } = await seed();
+    const q = { city, listingTypes: 'sale,resale', limit: 2 };
+    const asc1 = await feed({ ...q, sort: 'price_asc' });
+    const asc2 = await feed({ ...q, sort: 'price_asc', cursor: asc1.nextCursor });
+    expect([...ids(asc1), ...ids(asc2)]).toEqual([two.id, three.id, five.id]);
+    expect(asc2.nextCursor).toBeNull();
+
+    const desc1 = await feed({ ...q, sort: 'price_desc' });
+    const desc2 = await feed({ ...q, sort: 'price_desc', cursor: desc1.nextCursor });
+    expect([...ids(desc1), ...ids(desc2)]).toEqual([five.id, three.id, two.id]);
+  });
+
+  it('total sirf pehle page pe', async () => {
+    const { city } = await seed();
+    const p1 = await feed({ city, limit: 2 });
+    expect(p1.total).toBe(4);
+    expect((await feed({ city, limit: 2, cursor: p1.nextCursor })).total).toBeNull();
+  });
+
+  it('dusre sort ka cursor ignore (pehla page)', async () => {
+    const { city } = await seed();
+    const p1 = await feed({ city, limit: 2, sort: 'price_asc' });
+    const wrong = await feed({ city, limit: 2, sort: 'newest', cursor: p1.nextCursor });
+    expect(ids(wrong)).toEqual(ids(await feed({ city, limit: 2 })));
+  });
+});
+
+describe('my listings, views, leads, status', () => {
+  it('views (apne view count nahi), leads = is listing se chats', async () => {
+    const broker = await newBroker();
+    const buyer = await upsertUserByPhone(db, uniqueTestPhone());
+    const listing = await createListing(db, broker.id, input(uniqueCity()));
+
+    await recordListingView(db, listing.id, buyer.id);
+    await recordListingView(db, listing.id, buyer.id);
+    await recordListingView(db, listing.id, broker.id);
+    await getOrCreateDirectConversation(db, {
+      userA: buyer.id,
+      userB: broker.id,
+      listingId: listing.id,
+    });
+
+    const [mine] = await listMyListings(db, broker.id);
+    expect(mine).toMatchObject({ id: listing.id, viewsCount: 2, leadsCount: 1 });
+  });
+
+  it('sold → feed se gayab, profile mein rehti hai; wapas active', async () => {
+    const broker = await newBroker();
+    const city = uniqueCity();
+    const l = await createListing(db, broker.id, input(city));
+
+    expect(await updateListingStatus(db, broker.id, l.id, 'sold')).toMatchObject({
+      ok: true,
+      listing: { status: 'sold' },
+    });
+    expect((await feed({ city })).items).toEqual([]);
+    expect((await listMyListings(db, broker.id)).map((m) => m.status)).toEqual(['sold']);
+
+    await updateListingStatus(db, broker.id, l.id, 'active');
+    expect(ids1(await feed({ city }))).toEqual([l.id]);
+  });
+
+  it('dusre ki listing nahi badal sakte; sale ko "rented" nahi', async () => {
+    const broker = await newBroker();
+    const other = await newBroker();
+    const l = await createListing(db, broker.id, input(uniqueCity()));
+    expect(await updateListingStatus(db, other.id, l.id, 'sold')).toEqual({
+      ok: false,
+      reason: 'forbidden',
+    });
+    expect(await updateListingStatus(db, broker.id, l.id, 'rented')).toEqual({
+      ok: false,
+      reason: 'invalid',
+    });
+    expect(await updateListingStatus(db, broker.id, randomUUID(), 'sold')).toEqual({
+      ok: false,
+      reason: 'not_found',
+    });
+  });
+});
+
+const ids1 = (p: { items: { id: string }[] }) => p.items.map((l) => l.id);

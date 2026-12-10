@@ -42,4 +42,6 @@ test('do brokers ke beech real-time chat: message, ticks, typing, reply', async 
   await suresh.page.reload();
   await expect(visible(suresh.page, '3BHK Sector 45 abhi available hai?')).toBeVisible();
   await expect(visible(suresh.page, 'Kal 11 baje site visit kar lo')).toBeVisible();
+  ramesh.expectNoDomErrors();
+  suresh.expectNoDomErrors();
 });

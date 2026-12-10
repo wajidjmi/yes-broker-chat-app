@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { startConversationSchema } from './chat';
-import { createListingSchema } from './listing';
+import { closedStatusFor, createListingSchema } from './listing';
 import { listListingsQuerySchema } from './listing-view';
 
 describe('listListingsQuerySchema', () => {
@@ -11,6 +11,7 @@ describe('listListingsQuerySchema', () => {
       lat: 28.4,
       lng: 77.0,
       radiusKm: 25,
+      sort: 'newest',
     });
   });
 
@@ -68,5 +69,54 @@ describe('startConversationSchema', () => {
     expect(startConversationSchema.safeParse({ phone: '9876543210' }).success).toBe(true);
     expect(startConversationSchema.safeParse({ listingId: randomUUID() }).success).toBe(true);
     expect(startConversationSchema.safeParse({}).success).toBe(false);
+  });
+});
+
+describe('search filters (query string)', () => {
+  it('comma wali lists aur true/false parse hote hain', () => {
+    expect(
+      listListingsQuerySchema.parse({
+        listingTypes: 'sale,resale',
+        bhk: '2,3,5',
+        postedBy: 'owner',
+        readyToMove: 'true',
+        minPrice: '10000000',
+        maxPrice: '20000000',
+        sort: 'price_asc',
+      }),
+    ).toMatchObject({
+      listingTypes: ['sale', 'resale'],
+      bhk: [2, 3, 5],
+      postedBy: ['owner'],
+      readyToMove: true,
+      minPrice: 10_000_000,
+      maxPrice: 20_000_000,
+      sort: 'price_asc',
+    });
+  });
+
+  it('sort default newest', () => {
+    expect(listListingsQuerySchema.parse({}).sort).toBe('newest');
+  });
+
+  it('min > max reject', () => {
+    expect(listListingsQuerySchema.safeParse({ minPrice: '5', maxPrice: '1' }).success).toBe(false);
+    expect(
+      listListingsQuerySchema.safeParse({ minAreaSqft: '2000', maxAreaSqft: '1000' }).success,
+    ).toBe(false);
+  });
+
+  it('galat values reject', () => {
+    expect(listListingsQuerySchema.safeParse({ bhk: '2,x' }).success).toBe(false);
+    expect(listListingsQuerySchema.safeParse({ listingTypes: 'castle' }).success).toBe(false);
+    expect(listListingsQuerySchema.safeParse({ sort: 'random' }).success).toBe(false);
+  });
+});
+
+describe('closedStatusFor', () => {
+  it('rent → rented, sale → sold', () => {
+    expect(closedStatusFor('rent')).toBe('rented');
+    expect(closedStatusFor('pg')).toBe('rented');
+    expect(closedStatusFor('resale')).toBe('sold');
   });
 });

@@ -4,15 +4,24 @@ import { useChatState } from '@/chat/chat-context';
 import { BottomNav, type NavTab } from '@/components/bottom-nav';
 import { colors } from '@/theme';
 
-const TAB_PATHS: Record<NavTab, '/' | '/chats'> = { home: '/', chats: '/chats' };
+const TAB_PATHS = {
+  home: '/',
+  search: '/search',
+  chats: '/chats',
+  profile: '/profile',
+} as const satisfies Record<NavTab, string>;
 
-/** Home + Chats ke neeche ek hi bottom nav; beech ka + = property post */
+const tabFor = (pathname: string): NavTab =>
+  (Object.entries(TAB_PATHS).find(([, p]) => p !== '/' && pathname.startsWith(p))?.[0] as NavTab) ??
+  'home';
+
+/** Saare tabs ke neeche ek hi bottom nav; beech ka + = property post */
 export default function TabsLayout() {
   const router = useRouter();
   const pathname = usePathname();
   const { conversations } = useChatState();
   const unread = conversations.reduce((sum, c) => sum + c.unreadCount, 0);
-  const active: NavTab = pathname.startsWith('/chats') ? 'chats' : 'home';
+  const active = tabFor(pathname);
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.screen }}>

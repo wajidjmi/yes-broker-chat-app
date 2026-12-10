@@ -54,4 +54,12 @@ describe('createApiClient', () => {
     const [url] = fetch.mock.calls[0] as unknown as [string];
     expect(url).toBe('http://api.test/v1/listings?category=buy&cursor=abc');
   });
+
+  it('filters ki list comma se, khaali list aur undefined skip', async () => {
+    const fetch = vi.fn(async () => jsonResponse(200, { items: [], nextCursor: null, total: 0 }));
+    const api = createApiClient({ baseUrl: 'http://api.test', getToken: () => 'tok', fetch });
+    await api.listListings({ bhk: [2, 3], listingTypes: [], readyToMove: true, sort: 'price_asc' });
+    const [url] = fetch.mock.calls[0] as unknown as [string];
+    expect(url).toBe('http://api.test/v1/listings?bhk=2%2C3&readyToMove=true&sort=price_asc');
+  });
 });
