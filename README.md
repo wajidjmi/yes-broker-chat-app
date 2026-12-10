@@ -10,6 +10,15 @@ Ek hi code se **Android, iPhone, Website** (aur baad mein Desktop) app.
 > Ye README har naye feature ke saath update hoti hai. Kuch kaam na kare to pehle
 > [Dikkat aaye to](#dikkat-aaye-to-troubleshooting) section dekho.
 
+## Docs (padhne layak)
+
+| Doc                                           | Kya hai                                                                          |
+| --------------------------------------------- | -------------------------------------------------------------------------------- |
+| **README.md** (ye)                            | Local pe kaise chalana hai — clone se lekar                                      |
+| [docs/KT.md](docs/KT.md) · [PDF](docs/KT.pdf) | KT doc — kya bana, kaise bana, kya use hua aur **kyun** (naye developer ke liye) |
+| [docs/PLAN.md](docs/PLAN.md)                  | Poora master plan + roadmap (kya ho gaya ✅, kya baaki)                          |
+| [docs/DECISIONS.md](docs/DECISIONS.md)        | Har bada decision aur uski wajah                                                 |
+
 ---
 
 ## Fatafat (jo pehle se setup kar chuke hain)
@@ -246,8 +255,11 @@ packages/
   chat-core/      App ka chat engine: turant dikhana, retry, reconnect sync, ticks
   config/         Shared TypeScript settings
 docs/
-  PLAN.md         Poora master plan
+  KT.md / KT.pdf  KT doc — kya, kaise, kyun
+  PLAN.md         Poora master plan + roadmap
   DECISIONS.md    Kaunsa decision kyun liya
+scripts/
+  md-to-pdf.mjs   Markdown doc → PDF (pnpm docs:pdf)
 ```
 
 Local services:
@@ -280,6 +292,7 @@ Local services:
 | `pnpm lint`             | ESLint                                                    |
 | `pnpm typecheck`        | TypeScript check                                          |
 | `pnpm format`           | Code formatting (Prettier)                                |
+| `pnpm docs:pdf`         | `docs/KT.md` se `docs/KT.pdf` dobara banao                |
 
 ---
 
@@ -308,3 +321,5 @@ git push -u origin feature/chat-photos
 - GitHub pe Pull Request **`develop` mein** banao → CI green → merge.
 - Release ke waqt `develop` → `main` PR.
 - Koi bada decision liya → `docs/DECISIONS.md` mein ek line.
+- Har feature ke saath (usi PR mein): `docs/PLAN.md` roadmap checkbox, `docs/KT.md` mein naya hissa samjhao,
+  phir `pnpm docs:pdf` (pehli baar: `pnpm exec playwright install chromium-headless-shell`).
