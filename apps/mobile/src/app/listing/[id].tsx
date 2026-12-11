@@ -306,6 +306,17 @@ export default function ListingDetailScreen() {
             </View>
           </View>
         </Block>
+        {!mine && (
+          <Pressable
+            onPress={() => router.push(`/report?listingId=${listing.id}`)}
+            accessibilityRole="button"
+            style={styles.reportRow}
+            hitSlop={8}
+          >
+            <Ionicons name="flag-outline" size={18} color={colors.danger} />
+            <Text style={styles.reportText}>Report this listing</Text>
+          </Pressable>
+        )}
       </ScrollView>
       <PhotoGallery photos={listing.photos} startIndex={gallery} onClose={() => setGallery(null)} />
     </>
@@ -376,6 +387,15 @@ const styles = StyleSheet.create({
   mineRow: { flexDirection: 'row', justifyContent: 'center', gap: 8 },
   mineNote: { fontSize: 13, color: colors.textMuted },
   editLink: { fontSize: 13, color: colors.primary, fontWeight: '700' },
+  reportRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    backgroundColor: colors.surface,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: 14,
+  },
+  reportText: { fontSize: 15, color: colors.danger, fontWeight: '600' },
   notice: {
     backgroundColor: colors.banner,
     borderRadius: 10,
