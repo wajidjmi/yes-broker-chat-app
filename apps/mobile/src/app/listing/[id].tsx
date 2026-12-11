@@ -3,7 +3,7 @@ import { ApiError } from '@yes-broker/api-client';
 import {
   formatPrice,
   LISTING_STATUS_LABELS,
-  timeAgo,
+  postedAgo,
   USER_ROLE_LABELS,
   type ListingDetail,
 } from '@yes-broker/schemas';
@@ -198,7 +198,7 @@ export default function ListingDetailScreen() {
             <Text style={styles.title}>{listing.title}</Text>
             <Text
               style={styles.muted}
-            >{`${listing.locality}, ${listing.city} · ${timeAgo(listing.createdAt)}`}</Text>
+            >{`${listing.locality}, ${listing.city} · ${postedAgo(listing.createdAt)}`}</Text>
           </View>
           <View style={styles.actions}>
             {!mine && (

@@ -1,6 +1,8 @@
-import type { ReactNode } from 'react';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
+  Platform,
   Pressable,
   StyleSheet,
   Switch,
@@ -11,25 +13,60 @@ import {
 } from 'react-native';
 import { colors, radius, spacing } from '@/theme';
 
+/** Galti ka message — hamesha usi field / chips ke theek neeche, ek hi style (icon + laal text) */
+export function FieldError({ message }: { message?: string | null }) {
+  if (!message) return null;
+  return (
+    <View
+      style={styles.errorRow}
+      accessible
+      accessibilityRole="alert"
+      accessibilityLiveRegion="polite"
+    >
+      <Ionicons name="alert-circle" size={15} color={colors.danger} />
+      <Text style={styles.error}>{message}</Text>
+    </View>
+  );
+}
+
+/**
+ * Text input + label + error. Error ho to label aur neeche ki line laal, message input ke theek neeche.
+ * Focus pe line moti — web pe browser ka neela box nahi (har device pe ek jaisa dikhe).
+ */
 export function TextField({
   label,
   prefix,
   error,
+  onFocus,
+  onBlur,
   ...input
 }: TextInputProps & { label: string; prefix?: string; error?: string | null }) {
+  const [focused, setFocused] = useState(false);
+  const lineColor = error ? colors.danger : focused ? colors.primary : colors.border;
   return (
     <View style={styles.field}>
-      <Text style={styles.label}>{label}</Text>
-      <View style={[styles.inputWrap, error ? { borderColor: colors.danger } : null]}>
+      <Text style={[styles.label, error ? { color: colors.danger } : null]}>{label}</Text>
+      <View
+        style={[styles.inputWrap, { borderColor: lineColor }, focused && { borderBottomWidth: 2 }]}
+      >
         {prefix && <Text style={styles.prefix}>{prefix}</Text>}
         <TextInput
           placeholderTextColor={colors.textMuted}
           style={styles.input}
           accessibilityLabel={label}
+          aria-invalid={!!error}
+          onFocus={(e) => {
+            setFocused(true);
+            onFocus?.(e);
+          }}
+          onBlur={(e) => {
+            setFocused(false);
+            onBlur?.(e);
+          }}
           {...input}
         />
       </View>
-      {error ? <Text style={styles.error}>{error}</Text> : null}
+      <FieldError message={error} />
     </View>
   );
 }
@@ -68,16 +105,26 @@ const styles = StyleSheet.create({
   inputWrap: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderBottomWidth: 2,
-    borderColor: colors.primary,
+    borderBottomWidth: 1.5,
+    minHeight: 44,
   },
   prefix: { fontSize: 18, color: colors.text, marginRight: spacing.sm },
-  input: { flex: 1, fontSize: 18, paddingVertical: spacing.sm, color: colors.text },
-  error: { color: colors.danger, fontSize: 13 },
+  input: {
+    flex: 1,
+    minWidth: 0,
+    fontSize: 18,
+    paddingVertical: spacing.sm,
+    color: colors.text,
+    // Web: browser ka focus box hatao — focus neeche ki moti line se dikhta hai
+    ...(Platform.OS === 'web' && { outlineStyle: 'none' as never }),
+  },
+  errorRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  error: { color: colors.danger, fontSize: 13, flexShrink: 1 },
   button: {
     backgroundColor: colors.primary,
     borderRadius: radius.pill,
     paddingVertical: 14,
+    paddingHorizontal: 24,
     alignItems: 'center',
   },
   buttonText: { color: colors.headerText, fontSize: 16, fontWeight: '600' },
