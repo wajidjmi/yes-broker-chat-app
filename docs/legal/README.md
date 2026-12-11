@@ -27,13 +27,13 @@
 | --- | -------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
 | 1   | Company ka legal naam + registered address, **Grievance Officer ka naam, email, phone** → `documents.ts` mein `CONTACT` ki jagah | IT Rules 2021 + DPDP: ye publish karna zaroori hai                                      |
 | 2   | Lawyer review (dono documents); "courts at the city of our registered office" mein city                                          | Draft generic hai                                                                       |
-| 3   | **Account delete** — app ke andar button + ek web page/link (bina app ke request)                                                | Google Play + Apple dono ki shart; DPDP mein erasure ka haq. Abhi sirf "contact us" hai |
+| 3   | ✅ App mein **account delete** ho gaya (2026-12-11, Profile → Delete account). Baaki: ek **web page/link** (bina app ke request) | Google Play + Apple dono ki shart; DPDP mein erasure ka haq. Abhi sirf "contact us" hai |
 | 4   | Privacy Policy ka **public URL** (website pe) — Play Store / App Store form mein lagta hai                                       | Store listing ke liye                                                                   |
 | 5   | Google Play **Data safety** form (upar ki data list se bharo)                                                                    | Play policy                                                                             |
 | 6   | Consent record: user ne kis version ki Terms / Privacy maani, kab (`users` table mein `terms_version`, `accepted_at`)            | DPDP mein consent ka saboot data fiduciary pe hai                                       |
 | 7   | RERA: project listings pe RERA number + state QR (Maharashtra, Kerala, UP, Gujarat…), broker ka agent RERA number field          | RERA Section 9 / 11(2); kuch states mein QR zaroori                                     |
 | 8   | Saal mein ek baar users ko Terms / mana content ki yaad dilana (in-app notice)                                                   | IT Rules 2021                                                                           |
-| 9   | "Report listing / user" button (abhi nahi hai)                                                                                   | Grievance + takedown 72 ghante                                                          |
+| 9   | ✅ "Report listing / user" ho gaya (2026-12-11). Baaki: reports dekhne / action lene ka admin panel + 72 ghante ka process       | Grievance + takedown 72 ghante                                                          |
 | 10  | Data breach ka plan: Board + users ko bina deri, Board ko 72 ghante mein detailed report                                         | DPDP Rules (Rule 7)                                                                     |
 
 **DPDP ki timeline:** Rules Nov 2025 mein notify hue. Notice, security, breach aur rights jaise zyaadatar duties

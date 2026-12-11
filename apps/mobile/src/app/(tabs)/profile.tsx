@@ -208,6 +208,10 @@ export default function ProfileScreen() {
               <Link href="/legal/terms" style={styles.legalLink} accessibilityRole="link">
                 Terms of Service
               </Link>
+              <Text style={styles.legalDot}>·</Text>
+              <Link href="/delete-account" style={styles.deleteLink} accessibilityRole="link">
+                Delete account
+              </Link>
             </View>
             <Pressable
               onPress={() => void signOut()}
@@ -299,4 +303,5 @@ const styles = StyleSheet.create({
   },
   legalLink: { color: colors.primary, fontSize: 14, fontWeight: '600' },
   legalDot: { color: colors.textMuted, fontSize: 14 },
+  deleteLink: { color: colors.danger, fontSize: 14, fontWeight: '600' },
 });

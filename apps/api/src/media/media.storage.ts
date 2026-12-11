@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 export const MEDIA_STORAGE = Symbol('MEDIA_STORAGE');
@@ -8,6 +8,8 @@ export const MEDIA_STORAGE = Symbol('MEDIA_STORAGE');
 export interface MediaStorage {
   /** Returns public URL path, jaise `/uploads/<uuid>.jpg` */
   save(bytes: Buffer, ext: ImageExt): Promise<string>;
+  /** File hatao (account delete). Na mile to chup-chaap theek; galat / bahar ka link ignore */
+  remove(url: string): Promise<void>;
 }
 
 export type ImageExt = 'jpg' | 'png' | 'webp';
@@ -45,5 +47,11 @@ export class LocalDiskMediaStorage implements MediaStorage {
     const name = `${randomUUID()}.${ext}`;
     await writeFile(path.join(this.dir, name), bytes);
     return `/uploads/${name}`;
+  }
+
+  async remove(url: string): Promise<void> {
+    const name = /^\/uploads\/([\w-]+\.(?:jpe?g|png|webp))$/i.exec(url)?.[1];
+    if (!name) return; // sirf apni upload folder ki seedhi file — "../" waghera kabhi nahi
+    await rm(path.join(this.dir, name), { force: true });
   }
 }
