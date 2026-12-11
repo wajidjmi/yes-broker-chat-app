@@ -1,7 +1,8 @@
 # 🏠 Yes Broker — Master Plan (App + Web + Desktop + Real-time Chat)
 
 > **Status (2026-12-10):** Phase 0 (foundation) + local chat MVP ready — WhatsApp jaisi 1:1 chat local pe chal rahi hai.
-> UI screens final ho gaye (design canvas link: DECISIONS.md). Agla: persistent outbox, phir Phase 1 (listings) inhi designs se.
+> Phase 1 ki 5 screens ban gayi (Home, Search, Listing detail, Post, Profile) + chat (2026-12-10).
+> Listing edit, pending messages aur multi-select (Sale + Rent, Shop + Office) ban gaye. Agla: deploy (beta brokers ke liye) + push notifications.
 >
 > **Ye doc zinda hai:** har feature ke saath section 7 (Roadmap) ke checkbox update hote hain
 > (`[x]` = done, `[~]` = aadha, `[ ]` = baaki). Kya bana aur kaise — `docs/KT.md` (PDF: `docs/KT.pdf`).
@@ -236,15 +237,17 @@ Ek machine se ~50-60k connections hi bante hain, isliye bade test ke liye 3-5 ma
 ### Phase 1: Core App (Week 3–6)
 
 1. [~] Phone OTP login + roles (Owner / Broker / Buyer) — login + naam ho gaya (dev OTP 123456); MSG91 + role select baaki
-2. [ ] Property post (saare fields + photos + map pin) — validation (`packages/schemas`) + DB table ready
-3. [ ] Feed, search + filters, map view, near me — PostGIS index ready
-4. [ ] Listing detail
+2. [~] Property post — 5 step wizard (design A), saare main fields, photos upload (local disk), location GPS / city (2026-12-10). Baaki: map pe exact pin, S3 Multi-select: ek listing Sale + Rent (alag price) aur kai property types (2026-12-11).
+3. [x] Home feed (design B) + Search (design A): filters (type, BHK, budget, area, posted by, ready to move), sort, count (2026-12-10). Baaki: map view
+4. [x] Listing detail (design B): photos + gallery, Chat · Map · Share, details (2026-12-10). Baaki: Call (number masking), report
+5. [x] Profile (design C): my listings, views/leads, Mark sold/rented, edit profile (2026-12-10). Baaki: subscription
+6. [x] Listing edit: wahi wizard pehle se bhara, photos hatao/jodo, "Make cover" (2026-12-10)
 
 ### Phase 2: Chat MVP (Week 5–9, Phase 1 ke saath parallel)
 
 1. [x] Gateway + 1:1 text chat (2026-12-08, local)
 2. [x] Ticks, online/typing, last seen
-3. [~] Offline outbox + reconnect sync + gap fill — ho gaya, lekin outbox abhi memory mein (app band = pending messages gaye). Agla: expo-sqlite
+3. [x] Offline outbox + reconnect sync + gap fill; pending messages phone mein (SQLite / web localStorage) — app band karke kholo to bhi jaate hain (2026-12-10)
 4. [ ] Photo, listing card share (schema + DB ready, UI baaki)
 5. [ ] Push notifications (Expo Go mein limited — development build chahiye)
 6. [x] Chat integration tests (2 gateways + Redis) + browser E2E (Playwright)

@@ -14,3 +14,6 @@ playwright-report/
 # Expo
 .expo/
 expo-env.d.ts
+
+# Local photo uploads
+uploads/

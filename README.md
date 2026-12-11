@@ -3,9 +3,11 @@
 Real estate leads + WhatsApp jaisi real-time chat — brokers, owners aur buyers ke liye.
 Ek hi code se **Android, iPhone, Website** (aur baad mein Desktop) app.
 
-> **Abhi kya chal raha hai (status):** Local trial. Login (OTP) + WhatsApp jaisi 1:1 chat — real-time
-> messages, ✓ / ✓✓ / blue ticks, "typing…", online / last seen. Sab kuch aapke apne computer pe chalta hai —
-> **koi App Store, AWS ya paid service nahi chahiye.**
+> **Abhi kya chal raha hai (status):** Local trial. Login (OTP), **property post karna** (5 step, photos ke saath),
+> **Home feed** (photo cards, Buy/Rent/Plot/Shop/PG, search, city / "mere paas"), **Listing detail**, **Search**
+> (filters + sort), **Profile / My business** (views, leads, Mark sold) aur listing pe **Chat** —
+> WhatsApp jaisi real-time chat (✓ / ✓✓ / blue ticks, "typing…", online / last seen).
+> Sab kuch aapke apne computer pe chalta hai — **koi App Store, AWS ya paid service nahi chahiye.**
 >
 > Ye README har naye feature ke saath update hoti hai. Kuch kaam na kare to pehle
 > [Dikkat aaye to](#dikkat-aaye-to-troubleshooting) section dekho.
@@ -113,7 +115,12 @@ docker compose ps      # postgres aur redis dono "healthy" hone chahiye
 ```bash
 pnpm build
 pnpm db:migrate        # "Migrations applied ✔" aana chahiye
+pnpm db:seed           # 10 demo listings (Buy, Rent, Plot, Shop, PG) — app khaali na dikhe
 ```
+
+> Demo listings ki photos `packages/db/seed/photos/` se aati hain (naam: `flat-1.jpg`, `shop-1.jpg`… —
+> wahan ki README dekho). Folder khaali ho to listings bina photo ke banti hain. Dobara chalao to purani
+> demo listings hat ke nayi banti hain. E2E tests ne feed bhar di ho to: `pnpm db:seed -- --hide-e2e`.
 
 **Setup ho gaya! 🎉** Ab neeche "Roz chalana" follow karo.
 
@@ -150,11 +157,13 @@ QR code aayega. Ab teen tareeke:
 #### A) Browser mein (sabse aasaan)
 
 1. Terminal 2 mein **`w`** dabao → browser mein http://localhost:8081 khulega (pehli baar 20–40 sec).
-2. Login: number (jaise `9876543210`) → **OTP bhejo** → OTP **`123456`** → **Verify** → naam → **Shuru karo**.
+2. Login: number (jaise `9876543210`) → **Send OTP** → OTP **`123456`** → **Verify** → naam → **Get started**.
 3. **Naya browser tab** kholo → http://localhost:8081 → **doosre number** se login (jaise `9123456789`).
    Har tab ek **alag user** hai.
-4. Pehle tab mein neeche-right ka **green button** → doosre user ka number → **Chat shuru karo** → message bhejo.
-5. Doosre tab mein message turant aayega, aur pehle tab mein ticks ✓ → ✓✓ → **blue** ho jayenge.
+4. Pehle tab mein neeche beech ka **+** → property post karo (Type → Details → Price → Location → Photos).
+   Location ke liye **Use my location** ya city chuno (browser mein GPS na mile to). Photo: koi bhi JPG/PNG. Aakhir mein **Post listing**.
+5. Doosre tab mein Home pe woh listing dikhegi → **Chat** dabao → message bhejo (**Send**).
+6. Pehle tab mein **Chats** tab pe message aa jayega (unread badge), reply karo — ticks ✓ → ✓✓ → **blue**.
 
 #### B) Phone pe (Expo Go)
 
@@ -185,21 +194,34 @@ pnpm build             # shared packages dobara build
 pnpm db:migrate        # naye database tables/columns
 ```
 
+> ⚠️ Migration ke baad purani branch (jaise purana `develop`) ka `pnpm dev` naye database pe nahi chalega —
+> hamesha latest code + `pnpm db:migrate` saath rakho.
+
 Phir "Roz chalana" wale steps.
 
 ---
 
 ## Kya-kya try kar sakte ho (abhi ke features)
 
-| Feature            | Kaise test karein                                                                                              |
-| ------------------ | -------------------------------------------------------------------------------------------------------------- |
-| Real-time message  | Do tab/phone, ek se bhejo — doosre pe turant                                                                   |
-| Ticks ✓ ✓✓ blue    | Bhejo → doosra user chat kholega to blue                                                                       |
-| "typing…"          | Ek taraf type karo (bhejo mat) — doosre ke header mein "typing…"                                               |
-| Online / last seen | Ek tab band karo — doosre mein "last seen today at …"                                                          |
-| Net jaane pe       | Terminal 1 mein `Ctrl+C` → app mein "Connecting…" → message bhejo (🕓) → `pnpm dev` → apne aap chala jaata hai |
-| Unread badge       | Chat list pe raho, doosra message bheje — green number dikhega                                                 |
-| Purani chat        | Page refresh karo — saari chat server se wapas                                                                 |
+| Feature              | Kaise test karein                                                                                                                                                                                                                                                                 |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Real-time message    | Do tab/phone, ek se bhejo — doosre pe turant                                                                                                                                                                                                                                      |
+| Ticks ✓ ✓✓ blue      | Bhejo → doosra user chat kholega to blue                                                                                                                                                                                                                                          |
+| "typing…"            | Ek taraf type karo (bhejo mat) — doosre ke header mein "typing…"                                                                                                                                                                                                                  |
+| Online / last seen   | Ek tab band karo — doosre mein "last seen today at …"                                                                                                                                                                                                                             |
+| Net jaane pe         | Terminal 1 mein `Ctrl+C` → app mein "Connecting…" → message bhejo (🕓) → `pnpm dev` → apne aap chala jaata hai                                                                                                                                                                    |
+| Unread badge         | Chat list pe raho, doosra message bheje — green number dikhega                                                                                                                                                                                                                    |
+| Purani chat          | Page refresh karo — saari chat server se wapas                                                                                                                                                                                                                                    |
+| Property post        | Neeche **+** → 5 step (**Next** / **Back**). Galat bharo (jaise area khaali) → error ("Enter the area"); price daalte hi "= ₹1.85 Cr · ₹11,212 / sqft"                                                                                                                            |
+| Photos               | Photos step → Add → 1–20 photos; pehli = cover. Feed card pe dikhegi                                                                                                                                                                                                              |
+| Home feed            | Buy / Rent / Plot / Shop / PG dabao (dobara dabao = hatao), search box mein area/title, upar location → city / "Mere paas"                                                                                                                                                        |
+| Listing detail       | Kisi bhi card pe tap → photos (tap = full screen), price, Chat · Map · Share, saari details, address                                                                                                                                                                              |
+| Search               | Neeche **Search** → text + **Filters** (Buy/Rent/PG, type, BHK, budget, area, posted by, ready to move, sort) → "N properties found"; chip pe ✕ = filter hatao                                                                                                                    |
+| Profile              | Neeche **Profile** → apni listings (Live / Sold / Rented), har listing ke views + leads, **Mark sold / Mark rented / Make live again**, **Edit** profile (role, company), **Log out**                                                                                             |
+| Listing edit         | Profile mein listing ke neeche **Edit** (ya apni listing ki detail pe **Edit listing**) → wahi 5 step, pehle se bhara → kuch badlo → **Save changes**. Photos pe **Make cover** = woh pehli photo ban jaati hai                                                                   |
+| Sale + Rent ek saath | Post karte waqt pehle step mein kai type chun sakte ho (Sale + Rent, Shop + Office). Price step pe har ek ki alag price (rent pe deposit). Home pe Buy mein sale ki price dikhegi, Rent mein rent ki; card pe "Also for Rent: …". Profile mein "Mark sold" aur "Mark rented" dono |
+| Listing se chat      | Doosre user ki listing pe **Chat** → seedha us broker/owner se chat. Apni listing pe "Aapki listing" dikhta hai                                                                                                                                                                   |
+| Offline message      | Chat kholo → Wi-Fi band karo (ya API/gateway band) → message bhejo (🕓) → app band karke kholo → message abhi bhi 🕓 → net wapas → apne aap chala jaata hai (✓✓)                                                                                                                  |
 
 ---
 
@@ -234,6 +256,9 @@ Phir "Roz chalana" wale steps.
 | App: "Server se connect nahi ho paaya"                                    | Terminal 1 (`pnpm dev`) chal raha hai? Browser mein http://localhost:4000/health → `{"status":"ok"}` aana chahiye                               |
 | Phone pe app khuli par login/chat nahi chalti                             | Phone aur Mac same Wi-Fi pe? Mac firewall popup pe "Allow" kiya? Office/public Wi-Fi kabhi devices ko block karta hai — mobile hotspot try karo |
 | Phone pe QR scan pe kuch nahi hota                                        | Expo Go app updated hai? Terminal 2 mein "Using Expo Go" likha ho (nahi to `s` dabao)                                                           |
+| Phone pe listing ki photo nahi dikhti                                     | Photo API se aati hai (`http://<Mac ka IP>:4000/uploads/…`). Phone aur Mac same Wi-Fi pe? Mac firewall pe "Allow"?                              |
+| "Location ki permission nahi mili"                                        | Phone settings → Expo Go → Location allow karo, ya location step pe city chuno                                                                  |
+| Photo upload pe "Sirf JPG, PNG ya WEBP"                                   | HEIC / GIF nahi chalti — phone camera settings mein "Most compatible" (JPG) karo ya doosri photo chuno                                          |
 | "Connecting…" banner hatta nahi                                           | Chat server (4001) band hai — Terminal 1 dekho                                                                                                  |
 | Code badla par app mein purana dikh raha hai                              | `pnpm build` phir Terminal 2 mein `Ctrl+C` → `pnpm mobile`                                                                                      |
 | Database bilkul saaf (reset) karna hai                                    | `docker compose down -v` (⚠️ saara local data delete) → `pnpm db:up` → `pnpm db:migrate`                                                        |
@@ -244,9 +269,11 @@ Phir "Roz chalana" wale steps.
 
 ```
 apps/
-  api/            NestJS REST API — OTP login (dev), profile, conversations, message history   (port 4000)
+  api/            NestJS REST API — OTP login, profile, listings, photo upload, conversations    (port 4000)
+                  Photos local disk pe: apps/api/uploads/ (git mein nahi; baad mein S3)
   chat-gateway/   Real-time chat server (Socket.IO + Redis) — N copies chala sakte ho           (port 4001)
-  mobile/         Expo app (Android, iOS, Web) — login, chat list, WhatsApp jaisi chat screen   (port 8081)
+  mobile/         Expo app (Android, iOS, Web) — Home feed, Post property, Chats      (port 8081)
+                  src/app/(tabs)/ = Home + Chats (neeche nav), src/app/post.tsx = wizard
 packages/
   schemas/        Enums + Zod validation + shared types (chat events bhi) — ek rule, har jagah
   db/             Drizzle schema (PostgreSQL + PostGIS), migrations, chat ka DB logic
@@ -285,6 +312,7 @@ Local services:
 | `pnpm db:down`          | Postgres + Redis band (data safe)                         |
 | `pnpm db:migrate`       | Database tables banao/update karo                         |
 | `pnpm db:generate`      | Schema badalne ke baad nayi migration file banao          |
+| `pnpm db:seed`          | Demo listings (`-- --hide-e2e` = E2E test listings hatao) |
 | `pnpm build`            | Saare packages build                                      |
 | `pnpm test`             | Unit tests                                                |
 | `pnpm test:integration` | Asli DB + Redis wale tests                                |

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ChatClient } from './client';
+import { MemoryOutboxStore } from './outbox-store';
 import { tickStatus } from './messages';
 import { conversation, FakeApi, FakeTransport, serverMessage } from './test-utils';
 
@@ -227,5 +228,96 @@ describe('history', () => {
 
     await client.loadOlder('c9');
     expect(messagesOf('c9')[0]?.seq).toBe(21);
+  });
+});
+
+describe('outbox app band hone pe bhi bachta hai (outboxStore)', () => {
+  const C2 = 'c2';
+  let store: MemoryOutboxStore;
+
+  /** Nayi "app" — same store, naya ChatClient (jaise app kill karke dobara kholi) */
+  const reopen = async (online: boolean) => {
+    client.stop();
+    transport = new FakeTransport(ME);
+    client = new ChatClient({
+      userId: ME,
+      api,
+      transport,
+      generateId: () => `id-${++ids}`,
+      random: () => 1,
+      outboxStore: store,
+    });
+    client.start();
+    if (online) transport.goOnline();
+    await client.whenRestored();
+    await flush();
+  };
+
+  beforeEach(async () => {
+    store = new MemoryOutboxStore();
+    api.conversations = [conversation(C1, PEER), conversation(C2, 'peer2')];
+    await reopen(true);
+  });
+
+  it('pending message store mein, ack ke baad hat jaata hai', async () => {
+    transport.goOffline();
+    client.sendText(C1, 'Site visit kal?');
+    await flush();
+    expect(store.items).toMatchObject([
+      { input: { body: 'Site visit kal?', clientMsgId: 'id-1' } },
+    ]);
+
+    transport.goOnline();
+    await flush();
+    expect(store.items).toEqual([]);
+  });
+
+  it('offline bheja, app band → dobara kholi: message 🕓 dikhta hai, online pe usi id se jaata hai', async () => {
+    transport.goOffline();
+    client.sendText(C1, 'Pehla');
+    client.sendText(C2, 'Doosra');
+    await flush();
+    const sentAt = messagesOf(C1)[0]!.createdAt;
+
+    await reopen(false);
+    expect(messagesOf(C1)).toMatchObject([{ body: 'Pehla', seq: null, createdAt: sentAt }]);
+    expect(messagesOf(C2)).toMatchObject([{ body: 'Doosra', seq: null }]);
+
+    transport.goOnline();
+    await flush();
+    expect(transport.sent.map((m) => [m.clientMsgId, m.conversationId])).toEqual([
+      ['id-1', C1],
+      ['id-2', C2],
+    ]);
+    // Jo chat kholi nahi thi, uska message bhi ✓ ho jaata hai
+    expect(messagesOf(C2)).toMatchObject([{ body: 'Doosra', seq: 1 }]);
+    expect(store.items).toEqual([]);
+  });
+
+  it('restore ke baad chat kholo → server ki history bhi aati hai (pending ke upar)', async () => {
+    api.messages[C1] = [serverMessage(C1, 1, PEER, { body: 'Hello' })];
+    transport.goOffline();
+    client.sendText(C1, 'Pending wala');
+    await flush();
+
+    await reopen(false);
+    await client.openConversation(C1);
+    expect(messagesOf(C1).map((m) => m.body)).toEqual(['Hello', 'Pending wala']);
+  });
+
+  it('server ne hamesha ke liye mana kiya (forbidden) → store se bhi hata', async () => {
+    transport.behaviours = ['forbidden'];
+    client.sendText(C1, 'Nope');
+    await flush();
+    expect(messagesOf(C1)[0]).toMatchObject({ failed: true });
+    expect(store.items).toEqual([]);
+  });
+
+  it('storage kharab ho to bhi chat chalti hai (memory se)', async () => {
+    store.load = () => Promise.reject(new Error('disk full'));
+    await reopen(true);
+    client.sendText(C1, 'Chal raha hai');
+    await flush();
+    expect(messagesOf(C1)).toMatchObject([{ body: 'Chal raha hai', seq: 1 }]);
   });
 });

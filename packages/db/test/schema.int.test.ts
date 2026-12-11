@@ -35,16 +35,13 @@ const createUser = async () => {
 
 const listingAt = (postedBy: string, lat: number, lng: number): NewListing => ({
   postedBy,
-  listingType: 'sale',
-  propertyType: 'flat',
+  propertyTypes: ['flat'],
   title: '3BHK flat test listing',
   bhk: 3,
   areaValue: 1500,
   areaUnit: 'sqft',
   areaKind: 'super_built_up',
   areaSqft: 1500,
-  price: 15_000_000,
-  pricePerSqft: 10_000,
   location: { x: lng, y: lat },
   address: 'Test address',
   locality: 'Sector 45',

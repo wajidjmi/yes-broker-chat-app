@@ -120,7 +120,7 @@ export function createChatServer(httpServer: HttpServer, deps: ChatServerDeps): 
           return ack(fail('invalid', parsed.error.issues[0]?.message ?? 'Invalid'));
 
         const members = await membersOf(parsed.data.conversationId);
-        if (!members) return ack(fail('forbidden', 'Is chat ke member nahi ho'));
+        if (!members) return ack(fail('forbidden', 'You are not a member of this chat'));
 
         try {
           const { message, duplicate } = await appendMessage(db, userId, parsed.data);
@@ -128,7 +128,7 @@ export function createChatServer(httpServer: HttpServer, deps: ChatServerDeps): 
           // Retry wala duplicate dobara broadcast nahi hota — receiver sync se le lega
           if (!duplicate) io.to(members.map(userRoom)).emit('message:new', message);
         } catch (err) {
-          ack(fail('internal', 'Message save nahi hua, dobara bhejo'));
+          ack(fail('internal', 'Message could not be saved, please retry'));
           throw err;
         }
       }),

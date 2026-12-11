@@ -34,7 +34,7 @@ export class AuthController {
     @Body(new ZodValidationPipe(verifyOtpSchema)) body: VerifyOtp,
   ): Promise<AuthResponse> {
     if (!(await this.otp.verify(body.phone, body.otp))) {
-      throw new UnauthorizedException('Galat OTP');
+      throw new UnauthorizedException('Incorrect OTP');
     }
     const user = await upsertUserByPhone(this.db, body.phone);
     const accessToken = await this.tokens.sign({ sub: user.id, phone: user.phone });

@@ -7,7 +7,7 @@ export type RequestOtp = z.output<typeof requestOtpSchema>;
 
 export const verifyOtpSchema = z.object({
   phone: indianPhoneSchema,
-  otp: z.string().regex(/^\d{6}$/, 'OTP 6 digit ka hota hai'),
+  otp: z.string().regex(/^\d{6}$/, 'OTP must be 6 digits'),
 });
 export type VerifyOtp = z.output<typeof verifyOtpSchema>;
 

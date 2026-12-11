@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { indianPhoneSchema } from './common';
-import type { MessageType } from './enums';
+import type { MessageType, UserRole } from './enums';
 import type { SendMessage } from './message';
 
 // Server ↔ client ke beech chat ka data isi shape mein jaata hai — gateway, API aur app teeno yahi use karte hain.
@@ -22,6 +22,12 @@ export interface PublicUser {
   id: string;
   phone: string;
   name: string | null;
+}
+
+/** /v1/me — apna poora profile */
+export interface MyProfile extends PublicUser {
+  role: UserRole | null;
+  companyName: string | null;
 }
 
 export interface ConversationMemberState extends PublicUser {
@@ -68,10 +74,16 @@ export function messageContent(input: SendMessage): {
 
 // ---------- REST inputs ----------
 
-export const startConversationSchema = z.object({
-  phone: indianPhoneSchema,
-  listingId: z.uuid().optional(),
-});
+/** Number se chat, ya listing pe "Chat" dabao (tab uske poster se chat) */
+export const startConversationSchema = z
+  .object({
+    phone: indianPhoneSchema.optional(),
+    listingId: z.uuid().optional(),
+  })
+  .refine((d) => d.phone !== undefined || d.listingId !== undefined, {
+    message: 'A phone number or listing is required',
+    path: ['phone'],
+  });
 export type StartConversation = z.output<typeof startConversationSchema>;
 
 export const MESSAGE_PAGE_MAX = 100;

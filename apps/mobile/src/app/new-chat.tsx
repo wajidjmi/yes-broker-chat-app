@@ -23,7 +23,7 @@ export default function NewChatScreen() {
       chat.addConversation(conversation);
       router.replace(`/chat/${conversation.id}`);
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'Server se connect nahi ho paaya');
+      setError(e instanceof ApiError ? e.message : "Couldn't reach the server");
     } finally {
       setLoading(false);
     }
@@ -32,7 +32,7 @@ export default function NewChatScreen() {
   return (
     <View style={styles.screen}>
       <TextField
-        label="Kis number se chat karni hai?"
+        label="Phone number"
         prefix="+91"
         value={phone}
         onChangeText={setPhone}
@@ -44,9 +44,9 @@ export default function NewChatScreen() {
         onSubmitEditing={start}
       />
       <Text style={styles.hint}>
-        Woh abhi app pe nahi hai to bhi chalega — login karte hi unhe aapki chat dikhegi.
+        It's fine if they aren't on the app yet — they'll see your chat when they sign in.
       </Text>
-      <PrimaryButton title="Chat shuru karo" onPress={start} loading={loading} />
+      <PrimaryButton title="Start chat" onPress={start} loading={loading} />
     </View>
   );
 }

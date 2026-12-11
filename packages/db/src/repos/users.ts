@@ -1,4 +1,4 @@
-import type { PublicUser } from '@yes-broker/schemas';
+import type { MyProfile, PublicUser } from '@yes-broker/schemas';
 import { eq, inArray } from 'drizzle-orm';
 import type { Database } from '../client';
 import { users, type User } from '../schema';
@@ -7,6 +7,12 @@ export const toPublicUser = (u: Pick<User, 'id' | 'phone' | 'name'>): PublicUser
   id: u.id,
   phone: u.phone,
   name: u.name,
+});
+
+export const toMyProfile = (u: User): MyProfile => ({
+  ...toPublicUser(u),
+  role: u.role,
+  companyName: u.companyName,
 });
 
 /** Login ya "is number se chat karo" — user na ho to bana deta hai */

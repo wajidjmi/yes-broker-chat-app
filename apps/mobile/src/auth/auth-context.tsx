@@ -1,5 +1,5 @@
 import { createApiClient, type ApiClient } from '@yes-broker/api-client';
-import type { PublicUser } from '@yes-broker/schemas';
+import type { MyProfile, PublicUser } from '@yes-broker/schemas';
 import {
   createContext,
   useContext,
@@ -15,13 +15,13 @@ import { tokenStorage } from '@/lib/token-storage';
 type AuthState =
   | { status: 'loading' }
   | { status: 'signedOut' }
-  | { status: 'signedIn'; token: string; user: PublicUser };
+  | { status: 'signedIn'; token: string; user: MyProfile };
 
 interface AuthContextValue {
   state: AuthState;
   api: ApiClient;
   signIn(token: string, user: PublicUser): Promise<void>;
-  updateUser(user: PublicUser): void;
+  updateUser(user: MyProfile): void;
   signOut(): Promise<void>;
 }
 
@@ -58,7 +58,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       async signIn(token, user) {
         tokenRef.current = token;
         await tokenStorage.set(token);
-        setState({ status: 'signedIn', token, user });
+        // Login sirf basic user deta hai; role/company /me se
+        setState({ status: 'signedIn', token, user: { role: null, companyName: null, ...user } });
+        api
+          .me()
+          .then((me) => setState((s) => (s.status === 'signedIn' ? { ...s, user: me } : s)))
+          .catch(() => undefined);
       },
       updateUser(user) {
         setState((s) => (s.status === 'signedIn' ? { ...s, user } : s));
@@ -77,13 +82,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
 export function useAuth(): AuthContextValue {
   const ctx = useContext(AuthContext);
-  if (!ctx) throw new Error('useAuth ko AuthProvider ke andar use karo');
+  if (!ctx) throw new Error('useAuth must be used inside AuthProvider');
   return ctx;
 }
 
 /** Sirf logged-in screens mein */
 export function useSession() {
   const { state } = useAuth();
-  if (state.status !== 'signedIn') throw new Error('Logged in nahi hai');
+  if (state.status !== 'signedIn') throw new Error('Not signed in');
   return state;
 }

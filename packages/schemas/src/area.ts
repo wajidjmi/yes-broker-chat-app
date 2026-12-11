@@ -16,6 +16,6 @@ export function toSqft(value: number, unit: AreaUnit): number {
 /** Rate per sqft, poore rupaye mein round kiya hua */
 export function pricePerSqft(price: number, area: { value: number; unit: AreaUnit }): number {
   const sqft = toSqft(area.value, area.unit);
-  if (sqft <= 0) throw new RangeError('Area 0 se zyada hona chahiye');
+  if (sqft <= 0) throw new RangeError('Area must be greater than 0');
   return Math.round(price / sqft);
 }

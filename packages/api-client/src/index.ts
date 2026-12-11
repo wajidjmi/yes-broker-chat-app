@@ -2,8 +2,14 @@ import type {
   AuthResponse,
   ChatMessage,
   ConversationSummary,
+  createListingSchema,
+  ListingDetail,
+  ListingsPage,
+  ListListingsQuery,
   ListMessagesQuery,
-  PublicUser,
+  MyListing,
+  MyProfile,
+  UpdateListingStatus,
   startConversationSchema,
   updateProfileSchema,
 } from '@yes-broker/schemas';
@@ -34,7 +40,8 @@ export interface ApiClientOptions {
   fetch?: typeof fetch;
 }
 
-type Query = Record<string, string | number | undefined>;
+type QueryValue = string | number | boolean | readonly (string | number)[] | undefined;
+type Query = Record<string, QueryValue>;
 
 export function createApiClient({ baseUrl, getToken, fetch: fetchFn = fetch }: ApiClientOptions) {
   async function request<T>(
@@ -44,17 +51,22 @@ export function createApiClient({ baseUrl, getToken, fetch: fetchFn = fetch }: A
     query?: Query,
   ): Promise<T> {
     const url = new URL(path, baseUrl);
-    for (const [k, v] of Object.entries(query ?? {}))
-      if (v !== undefined) url.searchParams.set(k, String(v));
+    for (const [k, v] of Object.entries(query ?? {})) {
+      if (v === undefined || (Array.isArray(v) && v.length === 0)) continue;
+      // Lists comma se: bhk=2,3 (server ka csv() parse karta hai)
+      url.searchParams.set(k, Array.isArray(v) ? v.join(',') : String(v));
+    }
 
     const token = getToken();
+    // FormData (photo upload) pe Content-Type mat lagao — boundary ke saath fetch khud lagata hai
+    const isForm = typeof FormData !== 'undefined' && body instanceof FormData;
     const res = await fetchFn(url.toString(), {
       method,
       headers: {
-        ...(body !== undefined && { 'Content-Type': 'application/json' }),
+        ...(body !== undefined && !isForm && { 'Content-Type': 'application/json' }),
         ...(token && { Authorization: `Bearer ${token}` }),
       },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined ? undefined : isForm ? (body as FormData) : JSON.stringify(body),
     });
     const data = res.status === 204 ? undefined : await res.json().catch(() => undefined);
     if (!res.ok) throw new ApiError(res.status, data);
@@ -67,13 +79,28 @@ export function createApiClient({ baseUrl, getToken, fetch: fetchFn = fetch }: A
     verifyOtp: (phone: string, otp: string) =>
       request<AuthResponse>('POST', '/v1/auth/otp/verify', { phone, otp }),
 
-    me: () => request<PublicUser>('GET', '/v1/me'),
+    me: () => request<MyProfile>('GET', '/v1/me'),
     updateMe: (input: z.input<typeof updateProfileSchema>) =>
-      request<PublicUser>('PATCH', '/v1/me', input),
+      request<MyProfile>('PATCH', '/v1/me', input),
 
     listConversations: () => request<ConversationSummary[]>('GET', '/v1/conversations'),
     startConversation: (input: z.input<typeof startConversationSchema>) =>
       request<ConversationSummary>('POST', '/v1/conversations', input),
+    myListings: () => request<MyListing[]>('GET', '/v1/me/listings'),
+    updateListingStatus: (id: string, status: UpdateListingStatus['status']) =>
+      request<ListingDetail>('PATCH', `/v1/listings/${id}/status`, { status }),
+
+    listListings: (query: Partial<ListListingsQuery> = {}) =>
+      request<ListingsPage>('GET', '/v1/listings', undefined, query),
+    getListing: (id: string) => request<ListingDetail>('GET', `/v1/listings/${id}`),
+    createListing: (input: z.input<typeof createListingSchema>) =>
+      request<ListingDetail>('POST', '/v1/listings', input),
+    /** Apni listing edit — poora form (create jaisa) */
+    updateListing: (id: string, input: z.input<typeof createListingSchema>) =>
+      request<ListingDetail>('PUT', `/v1/listings/${id}`, input),
+    /** FormData mein "file" field (photo). Returns `{ url: "/uploads/…" }` */
+    uploadMedia: (form: FormData) => request<{ url: string }>('POST', '/v1/media', form),
+
     listMessages: (conversationId: string, query: Partial<ListMessagesQuery> = {}) =>
       request<ChatMessage[]>(
         'GET',

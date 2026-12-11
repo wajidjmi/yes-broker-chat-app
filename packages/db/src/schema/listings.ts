@@ -7,6 +7,7 @@ import {
   index,
   integer,
   pgTable,
+  primaryKey,
   smallint,
   text,
   uuid,
@@ -38,8 +39,8 @@ export const listings = pgTable(
       .references(() => users.id),
     status: listingStatus('status').notNull().default('active'),
 
-    listingType: listingType('listing_type').notNull(),
-    propertyType: propertyType('property_type').notNull(),
+    /** Ek ya zyada (Shop + Office). Kaunse listing type + price: `listing_offers` */
+    propertyTypes: propertyType('property_types').array().notNull(),
     title: text('title').notNull(),
     description: text('description'),
 
@@ -59,11 +60,8 @@ export const listings = pgTable(
     isCornerPlot: boolean('is_corner_plot').notNull().default(false),
     facing: facing('facing'),
 
-    price: rupees('price').notNull(),
-    pricePerSqft: integer('price_per_sqft').notNull(),
     isNegotiable: boolean('is_negotiable').notNull().default(false),
     maintenanceMonthly: rupees('maintenance_monthly'),
-    securityDeposit: rupees('security_deposit'),
 
     furnishing: furnishing('furnishing'),
     possession: possessionStatus('possession'),
@@ -91,9 +89,9 @@ export const listings = pgTable(
   },
   (t) => [
     index('listings_location_gist').using('gist', t.location),
-    index('listings_search_idx').on(t.status, t.city, t.listingType, t.propertyType),
+    index('listings_search_idx').on(t.status, t.city),
+    index('listings_property_types_gin').using('gin', t.propertyTypes),
     index('listings_city_locality_idx').on(t.city, t.locality),
-    index('listings_price_idx').on(t.price),
     index('listings_posted_by_idx').on(t.postedBy),
     index('listings_created_at_idx').on(t.createdAt),
   ],
@@ -119,3 +117,24 @@ export const listingMedia = pgTable(
 export type Listing = typeof listings.$inferSelect;
 export type NewListing = typeof listings.$inferInsert;
 export type ListingMedia = typeof listingMedia.$inferSelect;
+
+/** Listing kis tarah di ja rahi hai + uski price. Sale + Rent dono = 2 rows. `sort_order` 0 = main offer */
+export const listingOffers = pgTable(
+  'listing_offers',
+  {
+    listingId: uuid('listing_id')
+      .notNull()
+      .references(() => listings.id, { onDelete: 'cascade' }),
+    listingType: listingType('listing_type').notNull(),
+    /** Sale: total; rent / lease / PG: har mahine */
+    price: rupees('price').notNull(),
+    pricePerSqft: integer('price_per_sqft').notNull(),
+    securityDeposit: rupees('security_deposit'),
+    sortOrder: smallint('sort_order').notNull().default(0),
+  },
+  (t) => [
+    primaryKey({ columns: [t.listingId, t.listingType] }),
+    index('listing_offers_type_price_idx').on(t.listingType, t.price),
+  ],
+);
+export type ListingOfferRow = typeof listingOffers.$inferSelect;

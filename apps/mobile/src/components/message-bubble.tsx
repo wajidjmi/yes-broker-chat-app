@@ -22,7 +22,7 @@ function MessageBubbleBase({ message, isMine, tick, onRetry }: Props) {
       <Pressable
         disabled={!failed}
         onPress={() => onRetry?.(message)}
-        accessibilityHint={failed ? 'Dobara bhejne ke liye tap karo' : undefined}
+        accessibilityHint={failed ? 'Tap to resend' : undefined}
         style={[styles.bubble, isMine ? styles.mine : styles.theirs]}
       >
         <Text style={styles.body}>
@@ -36,7 +36,7 @@ function MessageBubbleBase({ message, isMine, tick, onRetry }: Props) {
           {isMine && tick && <MessageTicks status={tick} />}
         </View>
       </Pressable>
-      {failed && <Text style={styles.failed}>Nahi gaya — tap karke dobara bhejo</Text>}
+      {failed && <Text style={styles.failed}>Not sent — tap to retry</Text>}
     </View>
   );
 }
