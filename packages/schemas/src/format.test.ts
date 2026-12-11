@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  compactPrice,
   floorLabel,
   formatIndianNumber,
   formatPrice,
@@ -103,5 +104,15 @@ describe('labels', () => {
     for (const t of LISTING_TYPES) expect(LISTING_TYPE_LABELS[t]).toBeTruthy();
     for (const t of PROPERTY_TYPES) expect(PROPERTY_TYPE_LABELS[t]).toBeTruthy();
     for (const c of FEED_CATEGORIES) expect(FEED_CATEGORY_LABELS[c]).toBeTruthy();
+  });
+});
+
+describe('compactPrice (map pin)', () => {
+  it('sale wahi jaisa formatPrice, rent chhota', () => {
+    expect(compactPrice(19_500_000, 'sale')).toBe('₹1.95 Cr');
+    expect(compactPrice(45_000, 'rent')).toBe('₹45k/mo');
+    expect(compactPrice(14_500, 'pg')).toBe('₹14.5k/mo');
+    expect(compactPrice(240_000, 'lease')).toBe('₹2.4 L/mo');
+    expect(compactPrice(900, 'rent')).toBe('₹900/mo');
   });
 });
