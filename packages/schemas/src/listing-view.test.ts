@@ -26,11 +26,10 @@ describe('listListingsQuerySchema', () => {
 
 describe('listing photos', () => {
   const base = {
-    listingType: 'sale',
-    propertyType: 'plot',
+    offers: [{ listingType: 'sale', price: 24_000_000 }],
+    propertyTypes: ['plot'],
     title: 'Plot 200 gaj in Sector 57',
     area: { value: 200, unit: 'gaj', kind: 'plot' },
-    price: 24_000_000,
     location: {
       lat: 28.42,
       lng: 77.07,

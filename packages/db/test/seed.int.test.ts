@@ -36,10 +36,10 @@ describe('demo seed (pnpm db:seed)', () => {
     expect(stillLive.every((l) => l?.status === 'removed')).toBe(true);
 
     const live = await Promise.all(second.map((id) => getListing(db, id)));
-    const shop = live.find((l) => l!.propertyType === 'shop')!;
+    const shop = live.find((l) => l!.propertyTypes.includes('shop'))!;
     expect(shop.coverPhoto?.url).toBe('/uploads/demo-shop-1.jpg');
     // villa ki apni photo nahi → baaki mein se
-    expect(live.find((l) => l!.propertyType === 'villa')!.photoCount).toBeGreaterThan(0);
+    expect(live.find((l) => l!.propertyTypes.includes('villa'))!.photoCount).toBeGreaterThan(0);
     expect(new Set(live.map((l) => l!.createdAt.slice(0, 10))).size).toBeGreaterThan(5);
 
     for (const category of ['buy', 'rent', 'plot', 'commercial', 'pg'] as const) {

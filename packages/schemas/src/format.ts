@@ -183,6 +183,28 @@ export function timeAgo(iso: string, now = new Date()): string {
   return `${d.getDate()} ${months[d.getMonth()]}`;
 }
 
+/** Card pe "SALE · RENT" — saare offers, dikhne wala pehle */
+export function offerTypesLabel(l: {
+  listingType: ListingType;
+  offers: { listingType: ListingType }[];
+}) {
+  const types = [
+    l.listingType,
+    ...l.offers.map((o) => o.listingType).filter((t) => t !== l.listingType),
+  ];
+  return types.map((t) => LISTING_TYPE_LABELS[t]).join(' · ');
+}
+
+/** Baaki offers ek line mein: "Also for Rent: ₹45,000/month" (ek hi offer ho to null) */
+export function otherOffersLabel(l: {
+  listingType: ListingType;
+  offers: { listingType: ListingType; price: number }[];
+}): string | null {
+  const others = l.offers.filter((o) => o.listingType !== l.listingType);
+  if (!others.length) return null;
+  return `Also for ${others.map((o) => `${LISTING_TYPE_LABELS[o.listingType]}: ${formatPrice(o.price, o.listingType)}`).join(' · ')}`;
+}
+
 /** Listing kab post hui: "Posted 9m ago", "Posted yesterday", "Posted 20 Nov" (timeAgo ka lamba roop) */
 export function postedAgo(iso: string, now = new Date()): string {
   const short = timeAgo(iso, now);

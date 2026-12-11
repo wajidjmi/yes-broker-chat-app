@@ -4,6 +4,7 @@ import {
   bhkLabel,
   formatIndianNumber,
   formatPrice,
+  otherOffersLabel,
   postedAgo,
   PROPERTY_TYPE_LABELS,
   USER_ROLE_LABELS,
@@ -52,6 +53,11 @@ function ListingRowBase({
       )}
       <View style={styles.body}>
         <Text style={styles.price}>{formatPrice(l.price, l.listingType)}</Text>
+        {otherOffersLabel(l) && (
+          <Text style={styles.also} numberOfLines={1}>
+            {otherOffersLabel(l)}
+          </Text>
+        )}
         <Text style={styles.title} numberOfLines={1}>
           {l.title || title}
         </Text>
@@ -92,6 +98,7 @@ const styles = StyleSheet.create({
   title: { fontSize: 14, fontWeight: '600', color: colors.text },
   meta: { fontSize: 12, color: colors.textMuted },
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 2 },
+  also: { fontSize: 12, color: colors.primary, fontWeight: '600' },
   tag: {
     fontSize: 11,
     fontWeight: '600',

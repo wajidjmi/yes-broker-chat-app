@@ -5,6 +5,7 @@ import {
   FACING_LABELS,
   floorLabel,
   formatIndianNumber,
+  formatPrice,
   FURNISHING_LABELS,
   isRentalListing,
   LISTING_TYPE_LABELS,
@@ -32,8 +33,17 @@ export function detailRows(l: ListingDetail): DetailRow[] {
   const rows: (DetailRow | null)[] = [
     {
       label: 'Type',
-      value: `${PROPERTY_TYPE_LABELS[l.propertyType]} · ${LISTING_TYPE_LABELS[l.listingType]}`,
+      value: `${l.propertyTypes.map((t) => PROPERTY_TYPE_LABELS[t]).join(', ')} · ${l.offers.map((o) => LISTING_TYPE_LABELS[o.listingType]).join(', ')}`,
     },
+    // Sale + Rent: har ek ki price alag (ek hi ho to upar badi price kaafi hai)
+    ...(l.offers.length > 1
+      ? l.offers.map((o) => ({
+          label: `${LISTING_TYPE_LABELS[o.listingType]} price`,
+          value:
+            formatPrice(o.price, o.listingType) +
+            (o.securityDeposit ? ` · Deposit ${rupees(o.securityDeposit)}` : ''),
+        }))
+      : []),
     l.bhk !== null ? { label: 'Rooms', value: bhkLabel(l.bhk) } : null,
     {
       label: 'Area',
@@ -76,7 +86,9 @@ export function detailRows(l: ListingDetail): DetailRow[] {
     l.maintenanceMonthly
       ? { label: 'Maintenance', value: `${rupees(l.maintenanceMonthly)}/month` }
       : null,
-    l.securityDeposit ? { label: 'Deposit', value: rupees(l.securityDeposit) } : null,
+    l.offers.length === 1 && l.securityDeposit
+      ? { label: 'Deposit', value: rupees(l.securityDeposit) }
+      : null,
     l.availableFrom ? { label: 'Available from', value: shortDate(l.availableFrom) } : null,
     l.preferredTenants?.length
       ? {

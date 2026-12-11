@@ -66,8 +66,8 @@ for (const s of SCREENS) {
       .filter({ visible: true })
       .first()
       .click();
-    await page.getByRole('radio', { name: 'Sale', exact: true }).click();
-    await page.getByRole('radio', { name: 'Flat', exact: true }).click();
+    await page.getByRole('checkbox', { name: 'Sale', exact: true }).click();
+    await page.getByRole('checkbox', { name: 'Flat', exact: true }).click();
     await button(page, 'Next').click();
     await page.getByRole('radio', { name: '3', exact: true }).click();
     await button(page, 'Next').click();

@@ -5,7 +5,8 @@ import {
   formatIndianNumber,
   formatPrice,
   isRentalListing,
-  LISTING_TYPE_LABELS,
+  offerTypesLabel,
+  otherOffersLabel,
   postedAgo,
   USER_ROLE_LABELS,
   type ListingCard as Listing,
@@ -65,7 +66,7 @@ function ListingCardBase({ listing: l, isMine, onChat, onPress }: Props) {
               <Ionicons name="home-outline" size={36} color={colors.photoPlaceholderText} />
             </View>
           )}
-          <Text style={styles.tag}>{LISTING_TYPE_LABELS[l.listingType].toUpperCase()}</Text>
+          <Text style={styles.tag}>{offerTypesLabel(l).toUpperCase()}</Text>
           {l.photoCount > 1 && <Text style={styles.count}>{`1/${l.photoCount}`}</Text>}
         </View>
 
@@ -76,6 +77,11 @@ function ListingCardBase({ listing: l, isMine, onChat, onPress }: Props) {
               <Text style={styles.muted}>{`₹${formatIndianNumber(l.pricePerSqft)}/sqft`}</Text>
             )}
           </View>
+          {otherOffersLabel(l) && (
+            <Text style={styles.also} numberOfLines={1}>
+              {otherOffersLabel(l)}
+            </Text>
+          )}
           <Text style={styles.title} numberOfLines={1}>
             {l.title}
           </Text>
@@ -142,6 +148,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  also: { fontSize: 13, color: colors.primary, fontWeight: '600' },
   tag: {
     position: 'absolute',
     top: 10,

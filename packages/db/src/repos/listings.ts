@@ -1,5 +1,5 @@
 import {
-  closedStatusFor,
+  closedStatusesFor,
   FEED_CATEGORY_FILTERS,
   MAX_BHK_FILTER,
   pricePerSqft,
@@ -7,14 +7,37 @@ import {
   type CreateListing,
   type ListingCard,
   type ListingDetail,
+  type ListingOffer,
   type ListingPhoto,
+  type ListingType,
   type ListingsPage,
   type ListListingsQuery,
   type MyListing,
 } from '@yes-broker/schemas';
-import { and, asc, desc, eq, gte, inArray, lte, ne, or, sql, type SQL } from 'drizzle-orm';
+import {
+  and,
+  arrayOverlaps,
+  asc,
+  desc,
+  eq,
+  gte,
+  inArray,
+  lte,
+  ne,
+  or,
+  sql,
+  type SQL,
+} from 'drizzle-orm';
 import type { Database } from '../client';
-import { conversations, listingMedia, listings, users, type Listing, type User } from '../schema';
+import {
+  conversations,
+  listingMedia,
+  listingOffers,
+  listings,
+  users,
+  type Listing,
+  type User,
+} from '../schema';
 
 type ListingRow = Listing & { posterName: string | null; posterRole: User['role'] };
 
@@ -29,8 +52,7 @@ type Tx = Parameters<Parameters<Database['transaction']>[0]>[0];
  */
 function listingColumns(input: CreateListing) {
   return {
-    listingType: input.listingType,
-    propertyType: input.propertyType,
+    propertyTypes: input.propertyTypes,
     title: input.title,
     description: input.description ?? null,
     bhk: input.bhk ?? null,
@@ -38,7 +60,6 @@ function listingColumns(input: CreateListing) {
     areaUnit: input.area.unit,
     areaKind: input.area.kind,
     areaSqft: toSqft(input.area.value, input.area.unit),
-    pricePerSqft: pricePerSqft(input.price, input.area),
     plotLengthFt: input.plotDimensions?.lengthFt ?? null,
     plotWidthFt: input.plotDimensions?.widthFt ?? null,
     floor: input.floor ?? null,
@@ -47,10 +68,8 @@ function listingColumns(input: CreateListing) {
     roadWidthFt: input.roadWidthFt ?? null,
     isCornerPlot: input.isCornerPlot,
     facing: input.facing ?? null,
-    price: input.price,
     isNegotiable: input.isNegotiable,
     maintenanceMonthly: input.maintenanceMonthly ?? null,
-    securityDeposit: input.securityDeposit ?? null,
     furnishing: input.furnishing ?? null,
     possession: input.possession ?? null,
     possessionDate: input.possessionDate ?? null,
@@ -88,6 +107,21 @@ async function replacePhotos(tx: Tx, listingId: string, photos: CreateListing['p
   );
 }
 
+/** Offers (Sale + Rent…) us order mein jaise user ne chune — pehla = main */
+async function replaceOffers(tx: Tx, listingId: string, input: CreateListing) {
+  await tx.delete(listingOffers).where(eq(listingOffers.listingId, listingId));
+  await tx.insert(listingOffers).values(
+    input.offers.map((o, i) => ({
+      listingId,
+      listingType: o.listingType,
+      price: o.price,
+      pricePerSqft: pricePerSqft(o.price, input.area),
+      securityDeposit: o.securityDeposit ?? null,
+      sortOrder: i,
+    })),
+  );
+}
+
 /** Listing save karo (photos ke saath, ek transaction mein). Rate/sqft aur normalized area yahin bante hain. */
 export async function createListing(
   db: Database,
@@ -99,6 +133,7 @@ export async function createListing(
       .insert(listings)
       .values({ postedBy, ...listingColumns(input) })
       .returning({ id: listings.id });
+    await replaceOffers(tx, row!.id, input);
     await replacePhotos(tx, row!.id, input.photos);
     return row!.id;
   });
@@ -123,6 +158,7 @@ export async function updateListing(
   if (row.postedBy !== userId) return { ok: false, reason: 'forbidden' };
   await db.transaction(async (tx) => {
     await tx.update(listings).set(listingColumns(input)).where(eq(listings.id, listingId));
+    await replaceOffers(tx, listingId, input);
     await replacePhotos(tx, listingId, input.photos);
   });
   return { ok: true, listing: (await getListing(db, listingId))! };
@@ -133,8 +169,8 @@ export async function updateListing(
 type Sort = ListListingsQuery['sort'];
 
 /** Cursor mein sort ka value + id — naye listings aate rahein to bhi agla page sahi */
-function encodeCursor(sort: Sort, row: Listing): string {
-  const value = sort === 'newest' ? row.createdAt.toISOString() : row.price;
+function encodeCursor(sort: Sort, row: Listing, shownPrice: number): string {
+  const value = sort === 'newest' ? row.createdAt.toISOString() : shownPrice;
   return Buffer.from(JSON.stringify({ s: sort, v: value, id: row.id })).toString('base64url');
 }
 
@@ -158,17 +194,52 @@ function decodeCursor(cursor: string, sort: Sort): { value: string | number; id:
 /** LIKE ke special characters (% _) ko literal banao */
 const likePattern = (q: string) => `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
 
-/** Saare filters (cursor ke bina) — page aur total count dono yahi use karte hain */
+/** Do lists ka common hissa (category "Buy" + filter "Sale" = sirf sale); undefined = koi rok nahi */
+function intersect<T>(a?: readonly T[], b?: readonly T[]): readonly T[] | undefined {
+  if (!a) return b;
+  if (!b) return a;
+  return a.filter((x) => b.includes(x));
+}
+
+/**
+ * Har listing ka "dikhne wala offer": jo listing type + price filter se match kare, unme se pehla.
+ * Koi offer match na kare to listing hi nahi aati (inner join lateral).
+ */
+function shownOffer(db: Database, query: ListListingsQuery) {
+  const types = intersect(
+    query.category ? FEED_CATEGORY_FILTERS[query.category].listingTypes : undefined,
+    query.listingTypes,
+  );
+  const where: SQL[] = [eq(listingOffers.listingId, listings.id)];
+  if (types) where.push(types.length ? inArray(listingOffers.listingType, [...types]) : sql`false`);
+  if (query.minPrice !== undefined) where.push(gte(listingOffers.price, query.minPrice));
+  if (query.maxPrice !== undefined) where.push(lte(listingOffers.price, query.maxPrice));
+  return db
+    .select({
+      listingType: listingOffers.listingType,
+      price: listingOffers.price,
+      pricePerSqft: listingOffers.pricePerSqft,
+      securityDeposit: listingOffers.securityDeposit,
+    })
+    .from(listingOffers)
+    .where(and(...where))
+    .orderBy(asc(listingOffers.sortOrder))
+    .limit(1)
+    .as('offer');
+}
+
+/** Listing ke filters (offer ke filters `shownOffer` mein) — page aur total count dono yahi use karte hain */
 function feedFilters(query: ListListingsQuery) {
   const filters: SQL[] = [eq(listings.status, 'active')];
 
-  if (query.category) {
-    const f = FEED_CATEGORY_FILTERS[query.category];
-    if (f.listingTypes) filters.push(inArray(listings.listingType, [...f.listingTypes]));
-    if (f.propertyTypes) filters.push(inArray(listings.propertyType, [...f.propertyTypes]));
-  }
-  if (query.listingTypes) filters.push(inArray(listings.listingType, query.listingTypes));
-  if (query.propertyTypes) filters.push(inArray(listings.propertyType, query.propertyTypes));
+  const propertyTypes = intersect(
+    query.category ? FEED_CATEGORY_FILTERS[query.category].propertyTypes : undefined,
+    query.propertyTypes,
+  );
+  if (propertyTypes)
+    filters.push(
+      propertyTypes.length ? arrayOverlaps(listings.propertyTypes, [...propertyTypes]) : sql`false`,
+    );
   if (query.bhk) {
     const exact = query.bhk.filter((b) => b < MAX_BHK_FILTER);
     const orMore = query.bhk.includes(MAX_BHK_FILTER);
@@ -178,8 +249,6 @@ function feedFilters(query: ListListingsQuery) {
     ];
     filters.push(parts.length === 1 ? parts[0]! : or(...parts)!);
   }
-  if (query.minPrice !== undefined) filters.push(gte(listings.price, query.minPrice));
-  if (query.maxPrice !== undefined) filters.push(lte(listings.price, query.maxPrice));
   if (query.minAreaSqft !== undefined) filters.push(gte(listings.areaSqft, query.minAreaSqft));
   if (query.maxAreaSqft !== undefined) filters.push(lte(listings.areaSqft, query.maxAreaSqft));
   if (query.postedBy) filters.push(inArray(users.role, query.postedBy));
@@ -201,28 +270,37 @@ function feedFilters(query: ListListingsQuery) {
   return { filters, near };
 }
 
-const ORDER: Record<Sort, SQL[]> = {
-  newest: [desc(listings.createdAt), desc(listings.id)],
-  price_asc: [asc(listings.price), asc(listings.id)],
-  price_desc: [desc(listings.price), desc(listings.id)],
-};
+type Offer = ReturnType<typeof shownOffer>;
 
-function afterCursor(sort: Sort, c: { value: string | number; id: string }): SQL {
+const ORDER = (o: Offer): Record<Sort, SQL[]> => ({
+  newest: [desc(listings.createdAt), desc(listings.id)],
+  price_asc: [asc(o.price), asc(listings.id)],
+  price_desc: [desc(o.price), desc(listings.id)],
+});
+
+function afterCursor(o: Offer, sort: Sort, c: { value: string | number; id: string }): SQL {
   if (sort === 'newest')
     return sql`(${listings.createdAt}, ${listings.id}) < (${new Date(c.value)}, ${c.id})`;
-  if (sort === 'price_asc') return sql`(${listings.price}, ${listings.id}) > (${c.value}, ${c.id})`;
-  return sql`(${listings.price}, ${listings.id}) < (${c.value}, ${c.id})`;
+  if (sort === 'price_asc') return sql`(${o.price}, ${listings.id}) > (${c.value}, ${c.id})`;
+  return sql`(${o.price}, ${listings.id}) < (${c.value}, ${c.id})`;
 }
 
 export async function listListings(db: Database, query: ListListingsQuery): Promise<ListingsPage> {
   const { filters, near } = feedFilters(query);
+  const offer = shownOffer(db, query);
   const cursor = query.cursor ? decodeCursor(query.cursor, query.sort) : null;
-  const pageFilters = cursor ? [...filters, afterCursor(query.sort, cursor)] : filters;
+  const pageFilters = cursor ? [...filters, afterCursor(offer, query.sort, cursor)] : filters;
 
   const [rows, total] = await Promise.all([
     db
       .select({
         listing: listings,
+        offer: {
+          listingType: offer.listingType,
+          price: offer.price,
+          pricePerSqft: offer.pricePerSqft,
+          securityDeposit: offer.securityDeposit,
+        },
         posterName: users.name,
         posterRole: users.role,
         distanceKm: near
@@ -231,8 +309,9 @@ export async function listListings(db: Database, query: ListListingsQuery): Prom
       })
       .from(listings)
       .innerJoin(users, eq(users.id, listings.postedBy))
+      .innerJoinLateral(offer, sql`true`)
       .where(and(...pageFilters))
-      .orderBy(...ORDER[query.sort])
+      .orderBy(...ORDER(offer)[query.sort])
       .limit(query.limit + 1),
     query.cursor
       ? Promise.resolve(null)
@@ -240,24 +319,28 @@ export async function listListings(db: Database, query: ListListingsQuery): Prom
           .select({ n: sql<number>`count(*)::int` })
           .from(listings)
           .innerJoin(users, eq(users.id, listings.postedBy))
+          .innerJoinLateral(offer, sql`true`)
           .where(and(...filters))
           .then(([r]) => r?.n ?? 0),
   ]);
 
   const page = rows.slice(0, query.limit);
-  const photos = await photosFor(
-    db,
-    page.map((r) => r.listing.id),
-  );
+  const ids = page.map((r) => r.listing.id);
+  const [photos, offers] = await Promise.all([photosFor(db, ids), offersFor(db, ids)]);
   return {
     items: page.map((r) =>
       toCard(
         { ...r.listing, posterName: r.posterName, posterRole: r.posterRole },
         photos.get(r.listing.id) ?? [],
+        offers.get(r.listing.id) ?? [],
+        r.offer.listingType,
         r.distanceKm === null ? null : Math.round(Number(r.distanceKm) * 10) / 10,
       ),
     ),
-    nextCursor: rows.length > query.limit ? encodeCursor(query.sort, page.at(-1)!.listing) : null,
+    nextCursor:
+      rows.length > query.limit
+        ? encodeCursor(query.sort, page.at(-1)!.listing, page.at(-1)!.offer.price)
+        : null,
     total,
   };
 }
@@ -284,14 +367,14 @@ export async function listMyListings(db: Database, userId: string): Promise<MyLi
     .where(and(eq(listings.postedBy, userId), ne(listings.status, 'removed')))
     .orderBy(desc(listings.createdAt))
     .limit(200);
-  const photos = await photosFor(
-    db,
-    rows.map((r) => r.listing.id),
-  );
+  const ids = rows.map((r) => r.listing.id);
+  const [photos, offers] = await Promise.all([photosFor(db, ids), offersFor(db, ids)]);
   return rows.map((r) => ({
     ...toCard(
       { ...r.listing, posterName: r.posterName, posterRole: r.posterRole },
       photos.get(r.listing.id) ?? [],
+      offers.get(r.listing.id) ?? [],
+      null,
       null,
     ),
     viewsCount: r.listing.viewsCount,
@@ -303,7 +386,7 @@ export type UpdateStatusResult =
   | { ok: true; listing: ListingDetail }
   | { ok: false; reason: 'not_found' | 'forbidden' | 'invalid' };
 
-/** Sold / Rented / wapas Live. Sirf apni listing; sale pe "rented" nahi, rent pe "sold" nahi. */
+/** Sold / Rented / wapas Live. Sirf apni listing; sirf sale pe "rented" nahi, sirf rent pe "sold" nahi. */
 export async function updateListingStatus(
   db: Database,
   userId: string,
@@ -311,16 +394,13 @@ export async function updateListingStatus(
   status: 'active' | 'sold' | 'rented',
 ): Promise<UpdateStatusResult> {
   const [row] = await db
-    .select({
-      postedBy: listings.postedBy,
-      listingType: listings.listingType,
-      status: listings.status,
-    })
+    .select({ postedBy: listings.postedBy, status: listings.status })
     .from(listings)
     .where(eq(listings.id, listingId));
   if (!row || row.status === 'removed') return { ok: false, reason: 'not_found' };
   if (row.postedBy !== userId) return { ok: false, reason: 'forbidden' };
-  if (status !== 'active' && status !== closedStatusFor(row.listingType))
+  const types = ((await offersFor(db, [listingId])).get(listingId) ?? []).map((o) => o.listingType);
+  if (status !== 'active' && !closedStatusesFor(types).includes(status))
     return { ok: false, reason: 'invalid' };
   await db.update(listings).set({ status }).where(eq(listings.id, listingId));
   return { ok: true, listing: (await getListing(db, listingId))! };
@@ -333,10 +413,17 @@ export async function getListing(db: Database, id: string): Promise<ListingDetai
     .innerJoin(users, eq(users.id, listings.postedBy))
     .where(eq(listings.id, id));
   if (!row) return undefined;
-  const photos = (await photosFor(db, [id])).get(id) ?? [];
+  const [photos, offers] = await Promise.all([photosFor(db, [id]), offersFor(db, [id])]);
   const l = row.listing;
+  const card = toCard(
+    { ...l, posterName: row.posterName, posterRole: row.posterRole },
+    photos.get(id) ?? [],
+    offers.get(id) ?? [],
+    null,
+    null,
+  );
   return {
-    ...toCard({ ...l, posterName: row.posterName, posterRole: row.posterRole }, photos, null),
+    ...card,
     description: l.description,
     plotDimensions:
       l.plotLengthFt !== null && l.plotWidthFt !== null
@@ -347,7 +434,8 @@ export async function getListing(db: Database, id: string): Promise<ListingDetai
     isCornerPlot: l.isCornerPlot,
     facing: l.facing,
     maintenanceMonthly: l.maintenanceMonthly,
-    securityDeposit: l.securityDeposit,
+    securityDeposit:
+      card.offers.find((o) => o.listingType === card.listingType)?.securityDeposit ?? null,
     furnishing: l.furnishing,
     possession: l.possession,
     possessionDate: l.possessionDate,
@@ -361,7 +449,7 @@ export async function getListing(db: Database, id: string): Promise<ListingDetai
     address: l.address,
     pincode: l.pincode,
     landmark: l.landmark,
-    photos,
+    photos: photos.get(id) ?? [],
   };
 }
 
@@ -381,12 +469,43 @@ async function photosFor(db: Database, ids: string[]): Promise<Map<string, Listi
   return map;
 }
 
-function toCard(l: ListingRow, photos: ListingPhoto[], distanceKm: number | null): ListingCard {
+async function offersFor(db: Database, ids: string[]): Promise<Map<string, ListingOffer[]>> {
+  const map = new Map<string, ListingOffer[]>();
+  if (!ids.length) return map;
+  const rows = await db
+    .select()
+    .from(listingOffers)
+    .where(inArray(listingOffers.listingId, ids))
+    .orderBy(asc(listingOffers.sortOrder));
+  for (const o of rows) {
+    const list = map.get(o.listingId) ?? [];
+    list.push({
+      listingType: o.listingType,
+      price: o.price,
+      pricePerSqft: o.pricePerSqft,
+      securityDeposit: o.securityDeposit,
+    });
+    map.set(o.listingId, list);
+  }
+  return map;
+}
+
+/** `shownType` = search mein match hua offer; null = pehla (main) */
+function toCard(
+  l: ListingRow,
+  photos: ListingPhoto[],
+  offers: ListingOffer[],
+  shownType: ListingType | null,
+  distanceKm: number | null,
+): ListingCard {
+  const shown = offers.find((o) => o.listingType === shownType) ?? offers[0]!;
   return {
     id: l.id,
     status: l.status,
-    listingType: l.listingType,
-    propertyType: l.propertyType,
+    listingType: shown.listingType,
+    offers,
+    propertyType: l.propertyTypes[0]!,
+    propertyTypes: l.propertyTypes,
     title: l.title,
     bhk: l.bhk,
     areaValue: l.areaValue,
@@ -395,8 +514,8 @@ function toCard(l: ListingRow, photos: ListingPhoto[], distanceKm: number | null
     areaSqft: l.areaSqft,
     floor: l.floor,
     totalFloors: l.totalFloors,
-    price: l.price,
-    pricePerSqft: l.pricePerSqft,
+    price: shown.price,
+    pricePerSqft: shown.pricePerSqft,
     isNegotiable: l.isNegotiable,
     locality: l.locality,
     city: l.city,

@@ -6,6 +6,7 @@ import {
   listingToDraft,
   makeCover,
   parseNumber,
+  priceLabel,
   stepErrors,
   suggestedTitle,
   type PostDraft,
@@ -13,13 +14,13 @@ import {
 
 const flatDraft = (overrides: Partial<PostDraft> = {}): PostDraft => ({
   ...emptyDraft(),
-  listingType: 'sale',
-  propertyType: 'flat',
+  listingTypes: ['sale'],
+  propertyTypes: ['flat'],
   bhk: 3,
   areaValue: '1650',
   floor: '4',
   totalFloors: '12',
-  price: '1,85,00,000',
+  prices: { sale: '1,85,00,000' },
   lat: 28.4595,
   lng: 77.0266,
   address: 'Tower B, Orchid Petals',
@@ -45,7 +46,7 @@ describe('draftToInput', () => {
     const input = draftToInput(flatDraft(), [{ url: '/uploads/a.jpg' }]);
     const parsed = createListingSchema.parse(input);
     expect(parsed).toMatchObject({
-      price: 18500000,
+      offers: [{ listingType: 'sale', price: 18500000 }],
       bhk: 3,
       floor: 4,
       title: '3 BHK Flat in Sector 49',
@@ -57,7 +58,7 @@ describe('draftToInput', () => {
   it('plot pe BHK / floor / furnishing nahi jaate, area kind "plot"', () => {
     const input = draftToInput(
       flatDraft({
-        propertyType: 'plot',
+        propertyTypes: ['plot'],
         areaValue: '200',
         areaUnit: 'gaj',
         furnishing: 'semi_furnished',
@@ -78,11 +79,35 @@ describe('draftToInput', () => {
   });
 
   it('sale pe deposit nahi jaata (rent pe jaata hai)', () => {
-    expect(draftToInput(flatDraft({ securityDeposit: '90000' })).securityDeposit).toBeUndefined();
+    expect(draftToInput(flatDraft({ deposits: { sale: '90000' } })).offers).toEqual([
+      { listingType: 'sale', price: 18_500_000, securityDeposit: undefined },
+    ]);
     expect(
-      draftToInput(flatDraft({ listingType: 'rent', price: '38000', securityDeposit: '90000' }))
-        .securityDeposit,
-    ).toBe(90000);
+      draftToInput(
+        flatDraft({
+          listingTypes: ['rent'],
+          prices: { rent: '38000' },
+          deposits: { rent: '90000' },
+        }),
+      ).offers,
+    ).toEqual([{ listingType: 'rent', price: 38_000, securityDeposit: 90_000 }]);
+  });
+
+  it('Sale + Rent: chune hue order mein dono offers, har ek ki apni price', () => {
+    const input = draftToInput(
+      flatDraft({
+        listingTypes: ['rent', 'sale'],
+        prices: { sale: '18500000', rent: '45,000', pg: '9000' },
+        deposits: { rent: '90000' },
+        propertyTypes: ['flat', 'builder_floor'],
+      }),
+    );
+    expect(input.offers).toEqual([
+      { listingType: 'rent', price: 45_000, securityDeposit: 90_000 },
+      { listingType: 'sale', price: 18_500_000, securityDeposit: undefined },
+    ]);
+    expect(input.propertyTypes).toEqual(['flat', 'builder_floor']);
+    expect(createListingSchema.safeParse(input).success).toBe(true);
   });
 
   it('apna title diya ho to wahi', () => {
@@ -100,10 +125,10 @@ describe('stepErrors', () => {
   });
 
   it('type step: kuch na chuna ho to dono errors', () => {
-    expect(Object.keys(stepErrors(emptyDraft(), 'type')).sort()).toEqual([
-      'listingType',
-      'propertyType',
-    ]);
+    expect(stepErrors(emptyDraft(), 'type')).toEqual({
+      listingTypes: 'Choose at least one: Sale, Rent, PG…',
+      propertyTypes: 'Choose at least one property type',
+    });
   });
 
   it('details step: area missing — Hinglish message', () => {
@@ -125,9 +150,11 @@ describe('stepErrors', () => {
   });
 
   it('dusre step ke errors is step mein nahi dikhte', () => {
-    const draft = flatDraft({ price: '', lat: null, lng: null });
+    const draft = flatDraft({ prices: {}, lat: null, lng: null });
     expect(stepErrors(draft, 'details')).toEqual({});
-    expect(stepErrors(draft, 'price').price).toBe('Enter the price (numbers only, e.g. 18500000)');
+    expect(stepErrors(draft, 'price')['price.sale']).toBe(
+      'Enter the price (numbers only, e.g. 18500000)',
+    );
     expect(stepErrors(draft, 'location')['location.lat']).toMatch(/Use my location/);
   });
 
@@ -142,11 +169,36 @@ describe('stepErrors', () => {
   });
 });
 
+describe('stepErrors: multi-select', () => {
+  it('Sale + Rent mein sirf rent ki price khaali → error rent ke field pe', () => {
+    const errors = stepErrors(
+      flatDraft({ listingTypes: ['sale', 'rent'], prices: { sale: '18500000' } }),
+      'price',
+    );
+    expect(Object.keys(errors)).toEqual(['price.rent']);
+  });
+
+  it('Sale + Resale aur Plot + Flat type step pe hi rukte hain', () => {
+    expect(stepErrors(flatDraft({ listingTypes: ['sale', 'resale'] }), 'type').listingTypes).toBe(
+      'Choose either Sale or Resale, not both',
+    );
+    expect(
+      stepErrors(flatDraft({ propertyTypes: ['plot', 'flat'] }), 'type').propertyTypes,
+    ).toMatch(/cannot be combined/);
+  });
+
+  it('price labels: ek type = "Price", dono = "Sale price" / "Monthly rent"', () => {
+    expect(priceLabel('sale', false)).toBe('Price (₹)');
+    expect(priceLabel('sale', true)).toBe('Sale price (₹)');
+    expect(priceLabel('rent', true)).toBe('Monthly rent (₹)');
+  });
+});
+
 describe('suggestedTitle', () => {
   it('draft se title', () => {
     expect(suggestedTitle(flatDraft())).toBe('3 BHK Flat in Sector 49');
     expect(
-      suggestedTitle(flatDraft({ propertyType: 'plot', areaValue: '200', areaUnit: 'gaj' })),
+      suggestedTitle(flatDraft({ propertyTypes: ['plot'], areaValue: '200', areaUnit: 'gaj' })),
     ).toBe('Plot 200 gaj in Sector 49');
     expect(suggestedTitle(emptyDraft())).toBe('');
   });
@@ -168,13 +220,14 @@ describe('listingToDraft (edit)', () => {
   it('saare fields bhar jaate hain; photos pehle se uploaded', () => {
     const d = listingToDraft(saved);
     expect(d).toMatchObject({
-      listingType: 'sale',
+      listingTypes: ['sale'],
+      propertyTypes: ['flat'],
       bhk: 3,
       areaValue: '1650',
       floor: '4',
-      price: '18500000',
+      prices: { sale: '18500000' },
+      deposits: {},
       maintenanceMonthly: '4500',
-      securityDeposit: '',
       facing: 'east',
       title: '3 BHK Flat in Sector 49',
       description: 'Park facing',
@@ -198,9 +251,29 @@ describe('listingToDraft (edit)', () => {
       reraNumber: 'RERA-GGM-1',
       parkingCount: 2,
       hasLift: true,
-      price: 18_500_000,
+      offers: [{ listingType: 'sale', price: 18_500_000 }],
     });
     expect(input).not.toHaveProperty('ownership');
+  });
+});
+
+describe('listingToDraft: Sale + Rent wapas wizard mein', () => {
+  it('dono offers ki price aur rent ka deposit bhar jaata hai, order same', () => {
+    const d = listingToDraft(
+      listingDetail({
+        offers: [
+          { listingType: 'rent', price: 45_000, pricePerSqft: 27, securityDeposit: 90_000 },
+          { listingType: 'sale', price: 18_500_000, pricePerSqft: 11212, securityDeposit: null },
+        ],
+        propertyTypes: ['flat', 'builder_floor'],
+      }),
+    );
+    expect(d).toMatchObject({
+      listingTypes: ['rent', 'sale'],
+      propertyTypes: ['flat', 'builder_floor'],
+      prices: { rent: '45000', sale: '18500000' },
+      deposits: { rent: '90000' },
+    });
   });
 });
 

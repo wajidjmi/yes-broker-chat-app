@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import {
-  closedStatusFor,
+  closedStatusesFor,
   formatPrice,
   LISTING_STATUS_LABELS,
   type MyListing,
@@ -25,7 +25,8 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 /** Profile C: meri listing — status, views / leads, aur Mark sold / Make live */
 function MyListingRowBase({ listing: l, busy, onOpen, onSetStatus, onShare, onEdit }: Props) {
   const live = l.status === 'active';
-  const closeTo = closedStatusFor(l.listingType);
+  // Sale + Rent wali listing: 'Mark sold' aur 'Mark rented' dono
+  const closeTo = closedStatusesFor(l.offers.map((o) => o.listingType));
 
   return (
     // Upar ka hissa (photo + details) khulta hai; neeche ke action buttons alag (nested button nahi)
@@ -88,16 +89,20 @@ function MyListingRowBase({ listing: l, busy, onOpen, onSetStatus, onShare, onEd
                 <Text style={styles.action}>Share</Text>
               </Pressable>
             )}
-            <Pressable
-              onPress={() => onSetStatus(l, closeTo)}
-              accessibilityRole="button"
-              accessibilityLabel={`${closeTo === 'rented' ? 'Mark rented' : 'Mark sold'}: ${l.title}`}
-              hitSlop={6}
-            >
-              <Text style={[styles.action, { color: colors.textMuted }]}>
-                {closeTo === 'rented' ? 'Mark rented' : 'Mark sold'}
-              </Text>
-            </Pressable>
+            {closeTo.map((status) => {
+              const label = status === 'rented' ? 'Mark rented' : 'Mark sold';
+              return (
+                <Pressable
+                  key={status}
+                  onPress={() => onSetStatus(l, status)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${label}: ${l.title}`}
+                  hitSlop={6}
+                >
+                  <Text style={[styles.action, { color: colors.textMuted }]}>{label}</Text>
+                </Pressable>
+              );
+            })}
           </>
         ) : (
           <Pressable
