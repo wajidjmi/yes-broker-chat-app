@@ -11,6 +11,7 @@ describe('loadEnv', () => {
       HOST: '0.0.0.0',
       PORT: 5000,
       OTP_PROVIDER: 'dev',
+      CALL_PROVIDER: 'dev',
       UPLOAD_DIR: 'uploads',
     });
   });
@@ -23,7 +24,8 @@ describe('loadEnv', () => {
     expect(() => loadEnv({ ...base, JWT_SECRET: 'short' })).toThrow(/JWT_SECRET/);
   });
 
-  it('production mein dev OTP allowed nahi', () => {
+  it('production mein dev OTP / dev calls allowed nahi', () => {
     expect(() => loadEnv({ ...base, NODE_ENV: 'production' })).toThrow(/OTP_PROVIDER/);
+    expect(() => loadEnv({ ...base, NODE_ENV: 'production' })).toThrow(/CALL_PROVIDER/);
   });
 });
