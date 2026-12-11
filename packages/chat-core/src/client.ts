@@ -1,10 +1,13 @@
 import type { ApiClient } from '@yes-broker/api-client';
-import type {
-  ChatMessage,
-  ConversationSummary,
-  PresenceUpdate,
-  ReceiptUpdate,
-  SendMessage,
+import {
+  imagePayload,
+  messageContent,
+  type ChatMessage,
+  type ConversationSummary,
+  type ImagePayload,
+  type PresenceUpdate,
+  type ReceiptUpdate,
+  type SendMessage,
 } from '@yes-broker/schemas';
 import {
   fromServer,
@@ -228,15 +231,25 @@ export class ChatClient {
     this.enqueue({ type: 'text', conversationId, clientMsgId: this.generateId(), body: text });
   }
 
+  /** Photo pehle server pe upload ho chuki (`mediaUrl`) — message sirf link + size le jaata hai */
+  sendImage(conversationId: string, image: ImagePayload, caption?: string) {
+    this.enqueue({
+      type: 'image',
+      conversationId,
+      clientMsgId: this.generateId(),
+      ...image,
+      ...(caption?.trim() && { caption: caption.trim() }),
+    });
+  }
+
   /** Failed message pe tap → dobara bhejo (same clientMsgId, isliye duplicate ka dar nahi) */
   retry(conversationId: string, clientMsgId: string) {
     const msg = this.state.messages[conversationId]?.find((m) => m.clientMsgId === clientMsgId);
-    if (!msg?.failed || msg.type !== 'text' || !msg.body) return;
+    if (!msg?.failed) return;
+    const input = resendInput(msg);
+    if (!input) return;
     this.mergeMessages(conversationId, [{ ...msg, failed: false }]);
-    this.queue({
-      input: { type: 'text', conversationId, clientMsgId, body: msg.body },
-      createdAt: msg.createdAt,
-    });
+    this.queue({ input, createdAt: msg.createdAt });
   }
 
   setTyping(conversationId: string, isTyping: boolean) {
@@ -267,8 +280,7 @@ export class ChatClient {
       senderId: this.userId,
       clientMsgId: input.clientMsgId,
       type: input.type,
-      body: input.type === 'text' ? input.body : null,
-      payload: null,
+      ...messageContent(input),
       createdAt,
     };
   }
@@ -497,4 +509,13 @@ export class ChatClient {
       },
     });
   }
+}
+
+/** Screen wale message se wapas bhejne layak input (sirf text aur photo — baaki types abhi app se nahi bhejte) */
+function resendInput(m: LocalMessage): SendMessage | null {
+  const base = { conversationId: m.conversationId, clientMsgId: m.clientMsgId };
+  if (m.type === 'text' && m.body) return { ...base, type: 'text', body: m.body };
+  const image = imagePayload(m);
+  if (image) return { ...base, type: 'image', ...image, ...(m.body && { caption: m.body }) };
+  return null;
 }

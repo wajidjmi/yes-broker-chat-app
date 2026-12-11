@@ -1,5 +1,5 @@
 import { tickStatus } from '@yes-broker/chat-core';
-import type { ConversationSummary } from '@yes-broker/schemas';
+import { messagePreview, type ConversationSummary } from '@yes-broker/schemas';
 import { memo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { displayName, formatListTime } from '@/lib/format';
@@ -48,7 +48,7 @@ function ChatListItemBase({ conversation, myUserId, isTyping, onPress }: Props) 
               <>
                 {mine && last && <MessageTicks status={tickStatus({ ...last }, conversation)} />}
                 <Text style={styles.previewText} numberOfLines={1}>
-                  {last?.body ?? 'Start chatting'}
+                  {last ? messagePreview(last) : 'Start chatting'}
                 </Text>
               </>
             )}

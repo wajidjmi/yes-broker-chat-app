@@ -30,4 +30,20 @@ describe('ChatInputBar', () => {
     await fireEvent.press(screen.getByTestId('send-button'));
     expect(onTyping).toHaveBeenLastCalledWith(false);
   });
+
+  it('photo button: dabao to onAttach, upload ke waqt disabled', async () => {
+    const onAttach = jest.fn();
+    const { rerender } = await render(<ChatInputBar onSend={jest.fn()} onAttach={onAttach} />);
+    await fireEvent.press(screen.getByLabelText('Send photo'));
+    expect(onAttach).toHaveBeenCalledTimes(1);
+
+    await rerender(<ChatInputBar onSend={jest.fn()} onAttach={onAttach} attaching />);
+    await fireEvent.press(screen.getByLabelText('Send photo'));
+    expect(onAttach).toHaveBeenCalledTimes(1);
+  });
+
+  it('onAttach nahi diya to photo button nahi', async () => {
+    await render(<ChatInputBar onSend={jest.fn()} />);
+    expect(screen.queryByLabelText('Send photo')).toBeNull();
+  });
 });
