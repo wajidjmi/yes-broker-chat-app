@@ -12,7 +12,7 @@ import { messageContent } from '@yes-broker/schemas';
 import type { ChatApi } from './client';
 import type { ChatTransport } from './transport';
 
-type SendBehaviour = 'ack' | 'timeout' | 'internal' | 'forbidden';
+type SendBehaviour = 'ack' | 'timeout' | 'internal' | 'rate_limited' | 'forbidden';
 
 /** Network ko control karne wala fake — test band/slow/wapas chalu kar sakta hai */
 export class FakeTransport implements ChatTransport {
@@ -64,6 +64,8 @@ export class FakeTransport implements ChatTransport {
     const behaviour = this.behaviours.shift() ?? 'ack';
     if (behaviour === 'timeout') throw new Error('operation has timed out');
     if (behaviour === 'internal') return { ok: false, code: 'internal', message: 'db down' };
+    if (behaviour === 'rate_limited')
+      return { ok: false, code: 'rate_limited', message: 'too fast' };
     if (behaviour === 'forbidden') return { ok: false, code: 'forbidden', message: 'nope' };
     const seq = (this.seqByConversation.get(input.conversationId) ?? 0) + 1;
     this.seqByConversation.set(input.conversationId, seq);

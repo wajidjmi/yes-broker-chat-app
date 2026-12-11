@@ -33,10 +33,10 @@ describe('sendMessageSchema', () => {
     expect(r.success).toBe(false);
   });
 
-  it('image sirf apne server (/uploads/…) ya https URL se', () => {
+  it('image sirf apne server (/uploads/…) se — bahar ka koi link nahi (tracking photo)', () => {
     const img = { ...base(), type: 'image', width: 800, height: 600 };
     const ok = (mediaUrl: string) => sendMessageSchema.safeParse({ ...img, mediaUrl }).success;
-    expect(ok('https://cdn.x/a.jpg')).toBe(true);
+    expect(ok('https://cdn.x/a.jpg')).toBe(false);
     expect(ok('/uploads/3f2a.jpg')).toBe(true);
     expect(ok('http://cdn.x/a.jpg')).toBe(false);
     expect(ok('/uploads/../.env')).toBe(false);

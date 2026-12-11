@@ -2,7 +2,7 @@
   "name": "@yes-broker/auth",
   "version": "0.0.0",
   "private": true,
-  "description": "Access token (JWT) sign/verify — API aur chat gateway dono yahi use karte hain",
+  "description": "Access token (JWT) sign/verify + rate limiter — API aur chat gateway dono yahi use karte hain",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "files": [

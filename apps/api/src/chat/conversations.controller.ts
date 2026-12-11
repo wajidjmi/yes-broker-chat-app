@@ -34,6 +34,8 @@ import { z } from 'zod';
 import { AuthGuard, CurrentUser } from '../auth/auth.guard';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { DB } from '../db/db.module';
+import { RateLimit } from '../rate-limit/rate-limit';
+import { RULES } from '../rate-limit/rules';
 
 const uuidPipe = new ZodValidationPipe(z.uuid());
 
@@ -52,6 +54,7 @@ export class ConversationsController {
    * tab us listing ke poster se, aur chat ke upar woh property.
    */
   @Post()
+  @RateLimit(RULES.startChat)
   async start(
     @CurrentUser() me: AccessTokenClaims,
     @Body(new ZodValidationPipe(startConversationSchema)) body: StartConversation,

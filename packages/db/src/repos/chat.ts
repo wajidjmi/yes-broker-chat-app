@@ -252,7 +252,11 @@ export async function listConversations(
       unreadCount: Math.max(0, c.lastSeq - myLastReadSeq),
       peers: peerRows
         .filter((p) => p.conversationId === c.id)
-        .map(({ conversationId: _c, ...peer }) => peer),
+        // Listing wali chat mein number kabhi nahi (masking) — sirf number se shuru hui chat mein
+        .map(({ conversationId: _c, phone, ...peer }) => ({
+          ...peer,
+          phone: c.listingId ? null : phone,
+        })),
     };
   });
 }
