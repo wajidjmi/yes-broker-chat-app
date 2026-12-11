@@ -9,6 +9,13 @@ export const envSchema = z.object({
   REDIS_URL: z.string().regex(/^rediss?:\/\//, 'redis:// URL chahiye'),
   /** API wala hi secret — tabhi API ka diya token yahan chalega */
   JWT_SECRET: z.string().min(MIN_SECRET_LENGTH),
+  /** Offline user ko notification (Expo push). "false" = band */
+  PUSH_ENABLED: z
+    .enum(['true', 'false'])
+    .default('true')
+    .transform((v) => v === 'true'),
+  /** Sirf tab jab Expo dashboard mein "enhanced push security" on ho */
+  EXPO_ACCESS_TOKEN: z.string().optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;

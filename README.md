@@ -222,9 +222,24 @@ Phir "Roz chalana" wale steps.
 | Sale + Rent ek saath | Post karte waqt pehle step mein kai type chun sakte ho (Sale + Rent, Shop + Office). Price step pe har ek ki alag price (rent pe deposit). Home pe Buy mein sale ki price dikhegi, Rent mein rent ki; card pe "Also for Rent: …". Profile mein "Mark sold" aur "Mark rented" dono |
 | Listing se chat      | Doosre user ki listing pe **Chat** → seedha us broker/owner se chat. Apni listing pe "Aapki listing" dikhta hai                                                                                                                                                                   |
 | Chat mein photo      | Chat kholo → message box ke left mein 🖼 button → photo chuno → bhej di (pehle upload hoti hai, isliye net chahiye). Doosre ki chat list mein "📷 Photo"; photo pe tap = poori screen                                                                                              |
+| Push notification    | ⚠️ Browser aur **Android Expo Go mein nahi chalta** (Expo ka rule). Chahiye: `eas init` (Expo account) + development build — neeche "Push notifications test karna" dekho. Code ready hai: app band ho to naye message ki notification, tap = wahi chat                           |
 | Offline message      | Chat kholo → Wi-Fi band karo (ya API/gateway band) → message bhejo (🕓) → app band karke kholo → message abhi bhi 🕓 → net wapas → apne aap chala jaata hai (✓✓)                                                                                                                  |
 
 ---
+
+### Push notifications test karna (ek baar ka setup)
+
+Push ke liye asli phone + **development build** chahiye (Expo Go Android mein push band hai, web pe hota hi nahi).
+
+```bash
+npm i -g eas-cli && eas login          # Expo account (free)
+cd apps/mobile && eas init             # app.json mein EAS project ID aa jaata hai
+eas build --profile development --platform android   # APK banta hai, phone pe install karo
+```
+
+Android ke liye Firebase (FCM V1) key Expo dashboard mein daalni hoti hai; iPhone ke liye Apple Developer account ($99/saal).
+Phir: phone pe login → app band karo → doosre user se message bhejo → notification → tap = wahi chat.
+Push band karna ho (jaise offline kaam): `.env` mein `PUSH_ENABLED=false`.
 
 ## Tests chalana
 
@@ -244,25 +259,26 @@ Phir "Roz chalana" wale steps.
 
 ## Dikkat aaye to (Troubleshooting)
 
-| Problem                                                                   | Hal                                                                                                                                             |
-| ------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm: command not found`                                                 | `corepack enable` chalao (Step 4). Phir bhi na mile to terminal band karke naya kholo.                                                          |
-| `node -v` 24 nahi hai                                                     | `nvm install && nvm use`                                                                                                                        |
-| `Cannot connect to the Docker daemon`                                     | Docker Desktop app open karo, whale icon "running" hone tak ruko, phir `pnpm db:up`                                                             |
-| `no matching manifest for linux/arm64`                                    | Docker Desktop updated rakho + Rosetta setting on (Step 1 note)                                                                                 |
-| `port is already allocated` / `EADDRINUSE` (5432, 6379, 4000, 4001, 8081) | Wo port koi aur use kar raha hai. Dekho: `lsof -i :4000` (port badal ke). Purana terminal band karo ya `kill <PID>`                             |
-| `Port 5432` busy — computer pe pehle se Postgres chal raha hai            | Us Postgres ko band karo (`brew services stop postgresql`) ya docker-compose.yml mein port badlo                                                |
-| `Invalid environment variables` (API/gateway start nahi hua)              | `.env` file nahi hai → `cp .env.example .env`                                                                                                   |
-| `relation "users" does not exist`                                         | `pnpm db:migrate` chalao                                                                                                                        |
-| App: "Server se connect nahi ho paaya"                                    | Terminal 1 (`pnpm dev`) chal raha hai? Browser mein http://localhost:4000/health → `{"status":"ok"}` aana chahiye                               |
-| Phone pe app khuli par login/chat nahi chalti                             | Phone aur Mac same Wi-Fi pe? Mac firewall popup pe "Allow" kiya? Office/public Wi-Fi kabhi devices ko block karta hai — mobile hotspot try karo |
-| Phone pe QR scan pe kuch nahi hota                                        | Expo Go app updated hai? Terminal 2 mein "Using Expo Go" likha ho (nahi to `s` dabao)                                                           |
-| Phone pe listing ki photo nahi dikhti                                     | Photo API se aati hai (`http://<Mac ka IP>:4000/uploads/…`). Phone aur Mac same Wi-Fi pe? Mac firewall pe "Allow"?                              |
-| "Location ki permission nahi mili"                                        | Phone settings → Expo Go → Location allow karo, ya location step pe city chuno                                                                  |
-| Photo upload pe "Sirf JPG, PNG ya WEBP"                                   | HEIC / GIF nahi chalti — phone camera settings mein "Most compatible" (JPG) karo ya doosri photo chuno                                          |
-| "Connecting…" banner hatta nahi                                           | Chat server (4001) band hai — Terminal 1 dekho                                                                                                  |
-| Code badla par app mein purana dikh raha hai                              | `pnpm build` phir Terminal 2 mein `Ctrl+C` → `pnpm mobile`                                                                                      |
-| Database bilkul saaf (reset) karna hai                                    | `docker compose down -v` (⚠️ saara local data delete) → `pnpm db:up` → `pnpm db:migrate`                                                        |
+| Problem                                                                   | Hal                                                                                                                                                                                                                                                         |
+| ------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm: command not found`                                                 | `corepack enable` chalao (Step 4). Phir bhi na mile to terminal band karke naya kholo.                                                                                                                                                                      |
+| `node -v` 24 nahi hai                                                     | `nvm install && nvm use`                                                                                                                                                                                                                                    |
+| `Cannot connect to the Docker daemon`                                     | Docker Desktop app open karo, whale icon "running" hone tak ruko, phir `pnpm db:up`                                                                                                                                                                         |
+| `no matching manifest for linux/arm64`                                    | Docker Desktop updated rakho + Rosetta setting on (Step 1 note)                                                                                                                                                                                             |
+| `port is already allocated` / `EADDRINUSE` (5432, 6379, 4000, 4001, 8081) | Wo port koi aur use kar raha hai. Dekho: `lsof -i :4000` (port badal ke). Purana terminal band karo ya `kill <PID>`                                                                                                                                         |
+| `Port 5432` busy — computer pe pehle se Postgres chal raha hai            | Us Postgres ko band karo (`brew services stop postgresql`) ya docker-compose.yml mein port badlo                                                                                                                                                            |
+| `Invalid environment variables` (API/gateway start nahi hua)              | `.env` file nahi hai → `cp .env.example .env`                                                                                                                                                                                                               |
+| `relation "users" does not exist`                                         | `pnpm db:migrate` chalao                                                                                                                                                                                                                                    |
+| App: "Server se connect nahi ho paaya"                                    | Terminal 1 (`pnpm dev`) chal raha hai? Browser mein http://localhost:4000/health → `{"status":"ok"}` aana chahiye                                                                                                                                           |
+| Phone pe app khuli par login/chat nahi chalti                             | Phone aur Mac same Wi-Fi pe? Mac firewall popup pe "Allow" kiya? Office/public Wi-Fi kabhi devices ko block karta hai — mobile hotspot try karo                                                                                                             |
+| Phone pe QR scan pe kuch nahi hota                                        | Expo Go app updated hai? Terminal 2 mein "Using Expo Go" likha ho (nahi to `s` dabao)                                                                                                                                                                       |
+| Phone pe listing ki photo nahi dikhti                                     | Photo API se aati hai (`http://<Mac ka IP>:4000/uploads/…`). Phone aur Mac same Wi-Fi pe? Mac firewall pe "Allow"?                                                                                                                                          |
+| "Location ki permission nahi mili"                                        | Phone settings → Expo Go → Location allow karo, ya location step pe city chuno                                                                                                                                                                              |
+| Photo upload pe "Sirf JPG, PNG ya WEBP"                                   | HEIC / GIF nahi chalti — phone camera settings mein "Most compatible" (JPG) karo ya doosri photo chuno                                                                                                                                                      |
+| Notification nahi aati                                                    | Browser / Android Expo Go mein push nahi chalta — development build chahiye (upar "Push notifications test karna"). Phone settings → Yes Broker → Notifications on? App khuli ho (chat server se judi) to notification nahi aati — message seedha chat mein |
+| "Connecting…" banner hatta nahi                                           | Chat server (4001) band hai — Terminal 1 dekho                                                                                                                                                                                                              |
+| Code badla par app mein purana dikh raha hai                              | `pnpm build` phir Terminal 2 mein `Ctrl+C` → `pnpm mobile`                                                                                                                                                                                                  |
+| Database bilkul saaf (reset) karna hai                                    | `docker compose down -v` (⚠️ saara local data delete) → `pnpm db:up` → `pnpm db:migrate`                                                                                                                                                                    |
 
 ---
 

@@ -37,7 +37,7 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Yes Broker needs access to your photos so you can add them to your property listings.",
+          "photosPermission": "Yes Broker needs access to your photos so you can add them to your listings and send them in chats.",
           "cameraPermission": false,
           "microphonePermission": false
         }
@@ -48,7 +48,13 @@
           "locationWhenInUsePermission": "Yes Broker uses your location to set property locations and show listings near you."
         }
       ],
-      "expo-sqlite"
+      "expo-sqlite",
+      [
+        "expo-notifications",
+        {
+          "color": "#0B6E5F"
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

@@ -410,6 +410,28 @@ server ka matlab kabhi alag nahi.
 **Pagination:** offset nahi, **cursor** (`created_at` + `id`) — naye listings aate rahein to bhi page 2 mein
 repeat ya miss nahi hota.
 
+### 7.6 Push notification ka safar
+
+```
+1. Login → app (src/notifications/push-registration.tsx): Android channel "messages" → permission →
+   Expo push token → PUT /v1/me/push-token { token, platform } → push_tokens table
+   (ek phone = ek token; doosra user us phone pe login kare to token uska)
+2. A message bhejta hai → gateway: ack + message:new (pehle jaisa) → PHIR alag se notifyOfflineMembers():
+   B ka koi connection khula hai (Redis presence)? → haan: kuch nahi (B ko socket se mil gaya)
+                                                  → nahi: B ke tokens → Expo push API (100-100 ke batch)
+   Notification: title = A ka naam, body = messagePreview() ("📷 Photo" bhi), data = { conversationId }
+3. Expo bole "DeviceNotRegistered" (app uninstall) → token DB se delete
+4. B notification pe tap → app khulti hai → useLastNotificationResponse → /chat/<conversationId>
+5. Logout → DELETE /v1/me/push-token (pehle, kyunki API ko login chahiye)
+```
+
+**Kahan nahi chalta (Expo ka rule, SDK 53+):** web pe nahi; **Android Expo Go mein nahi** — development build
+chahiye; token ke liye EAS project ID chahiye (`eas init`). Ye na ho to app chupchaap bina push ke chalti hai
+(`pushUnsupportedReason()`), chat pe koi asar nahi.
+
+**Kyun gateway se seedha, queue nahi:** abhi 50 brokers — ek HTTP call kaafi. `PushSender` interface hai; scale pe
+BullMQ worker wahi interface use karega, gateway sirf job daalega. Push fail ho to message nahi rukta (ack pehle).
+
 ## 8. App ka state kaise chalta hai
 
 ```
@@ -560,7 +582,7 @@ Har layer apni jagah, har layer ka apna test — yahi **component-based + DRY** 
 
 ## 14. Aage kya (next steps)
 
-1. Deploy (beta brokers ke liye) + push notifications (development build), photos S3 + CDN pe
+1. Deploy (beta brokers ke liye) + development build (`eas init`, FCM / APNs keys) taaki push chale, photos S3 + CDN pe
 2. Call button + number masking (privacy), "Report fake listing"
 3. Purani photos (edit mein hatai hui) disk se saaf karna — background job
 4. Map pe exact pin (abhi GPS ya city center), chat mein property card

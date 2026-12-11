@@ -1,14 +1,29 @@
-import { Body, Controller, Get, Inject, NotFoundException, Patch, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Inject,
+  NotFoundException,
+  Patch,
+  Put,
+  UseGuards,
+} from '@nestjs/common';
 import type { AccessTokenClaims } from '@yes-broker/auth';
 import {
+  deletePushToken,
   findUserById,
   listMyListings,
+  savePushToken,
   toMyProfile,
   updateUserProfile,
   type Database,
 } from '@yes-broker/db';
 import {
+  pushTokenSchema,
   updateProfileSchema,
+  type PushTokenInput,
   type MyListing,
   type MyProfile,
   type UpdateProfile,
@@ -43,5 +58,25 @@ export class MeController {
   @Get('listings')
   listings(@CurrentUser() me: AccessTokenClaims): Promise<MyListing[]> {
     return listMyListings(this.db, me.sub);
+  }
+
+  /** Login ke baad phone ka push token — naya message aaye aur app band ho to notification */
+  @Put('push-token')
+  @HttpCode(204)
+  async savePushToken(
+    @CurrentUser() me: AccessTokenClaims,
+    @Body(new ZodValidationPipe(pushTokenSchema)) body: PushTokenInput,
+  ): Promise<void> {
+    await savePushToken(this.db, me.sub, body.token, body.platform);
+  }
+
+  /** Logout — is phone pe ab notification nahi */
+  @Delete('push-token')
+  @HttpCode(204)
+  async deletePushToken(
+    @CurrentUser() me: AccessTokenClaims,
+    @Body(new ZodValidationPipe(pushTokenSchema.pick({ token: true }))) body: { token: string },
+  ): Promise<void> {
+    await deletePushToken(this.db, me.sub, body.token);
   }
 }
