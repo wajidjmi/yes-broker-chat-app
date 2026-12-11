@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import {
   createListingSchema,
   listListingsQuerySchema,
-  type CreateListingInput,
+  upgradeLegacyListingInput,
 } from '@yes-broker/schemas';
 import { afterAll, beforeAll, describe, expect, it, inject } from 'vitest';
 import {
@@ -46,25 +46,28 @@ const uniqueCity = () => `TestCity ${randomUUID().slice(0, 8)}`;
 // Sector 45, Gurugram ke aas-paas
 const GURGAON = { lat: 28.4421, lng: 77.0636 };
 
-const input = (city: string, overrides: Partial<CreateListingInput> = {}) =>
-  createListingSchema.parse({
-    listingType: 'sale',
-    propertyType: 'flat',
-    title: '3 BHK Flat in Sector 45',
-    bhk: 3,
-    area: { value: 1650, unit: 'sqft', kind: 'super_built_up' },
-    floor: 4,
-    totalFloors: 12,
-    price: 18_500_000,
-    location: {
-      ...GURGAON,
-      address: 'Tower B, Sector 45',
-      locality: 'Sector 45',
-      city,
-      pincode: '122003',
-    },
-    ...overrides,
-  } satisfies CreateListingInput);
+/** Overrides purane format (listingType / price / propertyType) mein bhi de sakte ho — test chhote rahein */
+const input = (city: string, overrides: Record<string, unknown> = {}) =>
+  createListingSchema.parse(
+    upgradeLegacyListingInput({
+      listingType: 'sale',
+      propertyType: 'flat',
+      title: '3 BHK Flat in Sector 45',
+      bhk: 3,
+      area: { value: 1650, unit: 'sqft', kind: 'super_built_up' },
+      floor: 4,
+      totalFloors: 12,
+      price: 18_500_000,
+      location: {
+        ...GURGAON,
+        address: 'Tower B, Sector 45',
+        locality: 'Sector 45',
+        city,
+        pincode: '122003',
+      },
+      ...overrides,
+    }),
+  );
 
 describe('createListing / getListing', () => {
   it('listing save hoti hai, rate/sqft aur area apne aap, photos order mein', async () => {
@@ -424,3 +427,106 @@ describe('updateListing (edit)', () => {
 });
 
 const ids1 = (p: { items: { id: string }[] }) => p.items.map((l) => l.id);
+
+describe('multi-select: Sale + Rent (alag price), kai property types', () => {
+  const both = (city: string, extra: Record<string, unknown> = {}) =>
+    input(city, {
+      offers: [
+        { listingType: 'sale', price: 18_500_000 },
+        { listingType: 'rent', price: 45_000, securityDeposit: 90_000 },
+      ],
+      ...extra,
+    });
+
+  it('dono offers save, har ek ka rate/sqft; card pe main (pehla) offer', async () => {
+    const broker = await newBroker();
+    const l = await createListing(db, broker.id, both(uniqueCity()));
+    expect(l).toMatchObject({ listingType: 'sale', price: 18_500_000, securityDeposit: null });
+    expect(l.offers).toEqual([
+      { listingType: 'sale', price: 18_500_000, pricePerSqft: 11212, securityDeposit: null },
+      { listingType: 'rent', price: 45_000, pricePerSqft: 27, securityDeposit: 90_000 },
+    ]);
+  });
+
+  it('Buy mein bhi, Rent mein bhi — Rent mein card pe rent ki price; price filter us offer pe', async () => {
+    const broker = await newBroker();
+    const city = uniqueCity();
+    const l = await createListing(db, broker.id, both(city));
+
+    const [buy] = (await feed({ city, category: 'buy' })).items;
+    expect(buy).toMatchObject({ id: l.id, listingType: 'sale', price: 18_500_000 });
+    const [rent] = (await feed({ city, category: 'rent' })).items;
+    expect(rent).toMatchObject({ id: l.id, listingType: 'rent', price: 45_000 });
+
+    // Rent ₹50k tak: rent offer match (sale ki ₹1.85 Cr price se bahar nahi hoti)
+    expect(ids1(await feed({ city, listingTypes: 'rent', maxPrice: 50_000 }))).toEqual([l.id]);
+    // Sirf ₹50k tak (koi type nahi) → rent offer match, card pe rent
+    const [cheap] = (await feed({ city, maxPrice: 50_000 })).items;
+    expect(cheap).toMatchObject({ listingType: 'rent', price: 45_000 });
+    expect(await feed({ city, listingTypes: 'sale', maxPrice: 50_000 })).toMatchObject({
+      total: 0,
+    });
+  });
+
+  it('price sort dikhne wale offer se, pages ke saath', async () => {
+    const broker = await newBroker();
+    const city = uniqueCity();
+    const a = await createListing(db, broker.id, both(city)); // rent 45k
+    const b = await createListing(
+      db,
+      broker.id,
+      input(city, { listingType: 'rent', price: 30_000 }),
+    );
+    const p1 = await feed({ city, category: 'rent', sort: 'price_desc', limit: 1 });
+    const p2 = await feed({
+      city,
+      category: 'rent',
+      sort: 'price_desc',
+      limit: 1,
+      cursor: p1.nextCursor,
+    });
+    expect([...ids1(p1), ...ids1(p2)]).toEqual([a.id, b.id]);
+  });
+
+  it('Shop + Office: dono filter mein milti hai; Commercial category mein ek hi baar', async () => {
+    const broker = await newBroker();
+    const city = uniqueCity();
+    const l = await createListing(
+      db,
+      broker.id,
+      input(city, {
+        propertyTypes: ['shop', 'office'],
+        bhk: undefined,
+        listingType: 'rent',
+        price: 90_000,
+      }),
+    );
+    expect(ids1(await feed({ city, propertyTypes: 'office' }))).toEqual([l.id]);
+    expect(ids1(await feed({ city, propertyTypes: 'shop' }))).toEqual([l.id]);
+    expect(await feed({ city, category: 'commercial' })).toMatchObject({ total: 1 });
+    expect((await getListing(db, l.id))!.propertyTypes).toEqual(['shop', 'office']);
+  });
+
+  it('status: Sale + Rent wali sold bhi ho sakti hai aur rented bhi; sirf sale wali rented nahi', async () => {
+    const broker = await newBroker();
+    const l = await createListing(db, broker.id, both(uniqueCity()));
+    expect(await updateListingStatus(db, broker.id, l.id, 'rented')).toMatchObject({ ok: true });
+    expect(await updateListingStatus(db, broker.id, l.id, 'sold')).toMatchObject({ ok: true });
+    const sale = await createListing(db, broker.id, input(uniqueCity()));
+    expect(await updateListingStatus(db, broker.id, sale.id, 'rented')).toMatchObject({
+      ok: false,
+      reason: 'invalid',
+    });
+  });
+
+  it('edit: offers badlo (sale hata ke sirf rent) — purana offer gaya', async () => {
+    const broker = await newBroker();
+    const city = uniqueCity();
+    const l = await createListing(db, broker.id, both(city));
+    await updateListing(db, broker.id, l.id, input(city, { listingType: 'rent', price: 50_000 }));
+    expect((await getListing(db, l.id))!.offers.map((o) => [o.listingType, o.price])).toEqual([
+      ['rent', 50_000],
+    ]);
+    expect(await feed({ city, category: 'buy' })).toMatchObject({ total: 0 });
+  });
+});

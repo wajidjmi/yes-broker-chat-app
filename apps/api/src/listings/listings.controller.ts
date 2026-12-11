@@ -24,7 +24,7 @@ import {
   type Database,
 } from '@yes-broker/db';
 import {
-  createListingSchema,
+  createListingRequestSchema,
   listListingsQuerySchema,
   type CreateListing,
   type ListingDetail,
@@ -56,7 +56,7 @@ export class ListingsController {
   @Post()
   create(
     @CurrentUser() me: AccessTokenClaims,
-    @Body(new ZodValidationPipe(createListingSchema)) body: CreateListing,
+    @Body(new ZodValidationPipe(createListingRequestSchema)) body: CreateListing,
   ): Promise<ListingDetail> {
     return createListing(this.db, me.sub, body);
   }
@@ -78,7 +78,7 @@ export class ListingsController {
   async update(
     @CurrentUser() me: AccessTokenClaims,
     @Param('id', uuidPipe) id: string,
-    @Body(new ZodValidationPipe(createListingSchema)) body: CreateListing,
+    @Body(new ZodValidationPipe(createListingRequestSchema)) body: CreateListing,
   ): Promise<ListingDetail> {
     const result = await updateListing(this.db, me.sub, id, body);
     if (result.ok) return result.listing;
@@ -100,8 +100,8 @@ export class ListingsController {
       throw new ForbiddenException('You can only update your own listings');
     throw new BadRequestException(
       body.status === 'sold'
-        ? 'A rental listing is marked as rented, not sold'
-        : 'A sale listing is marked as sold, not rented',
+        ? 'This listing is only for rent — mark it as rented, not sold'
+        : 'This listing is only for sale — mark it as sold, not rented',
     );
   }
 }

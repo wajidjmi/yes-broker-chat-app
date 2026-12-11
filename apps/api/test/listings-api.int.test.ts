@@ -16,12 +16,13 @@ afterAll(async () => {
   await app?.close();
 });
 
-const listingBody = (city: string, photos: { url: string }[] = []): CreateListingInput => ({
-  listingType: 'sale',
-  propertyType: 'flat',
+/** Purana format (listingType + price) — purane app ki compatibility bhi isi se test hoti hai */
+const listingBody = (city: string, photos: { url: string }[] = []) => ({
+  listingType: 'sale' as const,
+  propertyType: 'flat' as const,
   title: '3 BHK Flat in Sector 45',
   bhk: 3,
-  area: { value: 1650, unit: 'sqft', kind: 'super_built_up' },
+  area: { value: 1650, unit: 'sqft' as const, kind: 'super_built_up' as const },
   floor: 4,
   totalFloors: 12,
   price: 18_500_000,
@@ -272,5 +273,53 @@ describe('search, views, my listings, status', () => {
       .expect(200);
     const me = await http().get('/v1/me').set(user.auth).expect(200);
     expect(me.body).toMatchObject({ name: 'Ramesh', role: 'broker', companyName: 'Kumar Realty' });
+  });
+});
+
+describe('multi-select (naya format)', () => {
+  it('Sale + Rent (alag price) + Shop + Office: dono category mein, rent search mein rent ki price', async () => {
+    const broker = await login(app);
+    const city = `ApiCity ${randomUUID().slice(0, 8)}`;
+    const rest: Partial<ReturnType<typeof listingBody>> = { ...listingBody(city) };
+    for (const legacy of ['listingType', 'propertyType', 'price', 'bhk'] as const)
+      delete rest[legacy];
+    const body = {
+      ...(rest as Omit<CreateListingInput, 'offers' | 'propertyTypes'>),
+      offers: [
+        { listingType: 'sale', price: 30_000_000 },
+        { listingType: 'rent', price: 120_000, securityDeposit: 360_000 },
+      ],
+      propertyTypes: ['shop', 'office'],
+    } satisfies CreateListingInput;
+    const created = await http().post('/v1/listings').set(broker.auth).send(body).expect(201);
+    expect(created.body).toMatchObject({
+      listingType: 'sale',
+      price: 30_000_000,
+      propertyTypes: ['shop', 'office'],
+    });
+    expect(created.body.offers).toHaveLength(2);
+
+    const rent = await http()
+      .get('/v1/listings')
+      .set(broker.auth)
+      .query({ city, listingTypes: 'rent', propertyTypes: 'office' })
+      .expect(200);
+    expect((rent.body as ListingsPage).items[0]).toMatchObject({
+      listingType: 'rent',
+      price: 120_000,
+    });
+
+    // Sale + Resale ek saath nahi
+    await http()
+      .post('/v1/listings')
+      .set(broker.auth)
+      .send({
+        ...body,
+        offers: [
+          { listingType: 'sale', price: 1 },
+          { listingType: 'resale', price: 2 },
+        ],
+      })
+      .expect(400);
   });
 });

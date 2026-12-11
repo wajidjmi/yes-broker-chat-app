@@ -2,7 +2,7 @@
 
 > **Status (2026-12-10):** Phase 0 (foundation) + local chat MVP ready — WhatsApp jaisi 1:1 chat local pe chal rahi hai.
 > Phase 1 ki 5 screens ban gayi (Home, Search, Listing detail, Post, Profile) + chat (2026-12-10).
-> Listing edit + pending messages (app band hone pe bhi bachte hain) ban gaye. Agla: deploy (beta brokers ke liye) + push notifications.
+> Listing edit, pending messages aur multi-select (Sale + Rent, Shop + Office) ban gaye. Agla: deploy (beta brokers ke liye) + push notifications.
 >
 > **Ye doc zinda hai:** har feature ke saath section 7 (Roadmap) ke checkbox update hote hain
 > (`[x]` = done, `[~]` = aadha, `[ ]` = baaki). Kya bana aur kaise — `docs/KT.md` (PDF: `docs/KT.pdf`).
@@ -237,7 +237,7 @@ Ek machine se ~50-60k connections hi bante hain, isliye bade test ke liye 3-5 ma
 ### Phase 1: Core App (Week 3–6)
 
 1. [~] Phone OTP login + roles (Owner / Broker / Buyer) — login + naam ho gaya (dev OTP 123456); MSG91 + role select baaki
-2. [~] Property post — 5 step wizard (design A), saare main fields, photos upload (local disk), location GPS / city (2026-12-10). Baaki: map pe exact pin, S3
+2. [~] Property post — 5 step wizard (design A), saare main fields, photos upload (local disk), location GPS / city (2026-12-10). Baaki: map pe exact pin, S3 Multi-select: ek listing Sale + Rent (alag price) aur kai property types (2026-12-11).
 3. [x] Home feed (design B) + Search (design A): filters (type, BHK, budget, area, posted by, ready to move), sort, count (2026-12-10). Baaki: map view
 4. [x] Listing detail (design B): photos + gallery, Chat · Map · Share, details (2026-12-10). Baaki: Call (number masking), report
 5. [x] Profile (design C): my listings, views/leads, Mark sold/rented, edit profile (2026-12-10). Baaki: subscription

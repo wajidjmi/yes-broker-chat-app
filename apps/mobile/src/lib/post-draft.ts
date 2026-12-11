@@ -1,8 +1,10 @@
 import {
   createListingSchema,
-  isLand,
+  hasResidentialUnit,
+  isLandOnly,
   isRentalListing,
-  isResidentialUnit,
+  LISTING_TYPE_LABELS,
+  listingTypeIssues,
   suggestListingTitle,
   type AreaKind,
   type AreaUnit,
@@ -38,8 +40,9 @@ export interface DraftPhoto {
 }
 
 export interface PostDraft {
-  listingType: ListingType | null;
-  propertyType: PropertyType | null;
+  /** Multi-select, jis order mein chune (pehla = main offer) */
+  listingTypes: ListingType[];
+  propertyTypes: PropertyType[];
   bhk: number | null;
   areaValue: string;
   areaUnit: AreaUnit;
@@ -52,10 +55,11 @@ export interface PostDraft {
   roadWidthFt: string;
   isCornerPlot: boolean;
   furnishing: Furnishing | null;
-  price: string;
+  /** Har listing type ki apni price / deposit (text, jaisa user ne likha) */
+  prices: Partial<Record<ListingType, string>>;
+  deposits: Partial<Record<ListingType, string>>;
   isNegotiable: boolean;
   maintenanceMonthly: string;
-  securityDeposit: string;
   lat: number | null;
   lng: number | null;
   address: string;
@@ -88,8 +92,8 @@ const EXTRA_FIELDS = [
 export type ListingExtras = Partial<Pick<CreateListingInput, (typeof EXTRA_FIELDS)[number]>>;
 
 export const emptyDraft = (): PostDraft => ({
-  listingType: null,
-  propertyType: null,
+  listingTypes: [],
+  propertyTypes: [],
   bhk: null,
   areaValue: '',
   areaUnit: 'sqft',
@@ -102,10 +106,10 @@ export const emptyDraft = (): PostDraft => ({
   roadWidthFt: '',
   isCornerPlot: false,
   furnishing: null,
-  price: '',
+  prices: {},
+  deposits: {},
   isNegotiable: false,
   maintenanceMonthly: '',
-  securityDeposit: '',
   lat: null,
   lng: null,
   address: '',
@@ -126,8 +130,8 @@ export function listingToDraft(l: ListingDetail): PostDraft {
   const extras: Record<string, unknown> = {};
   for (const f of EXTRA_FIELDS) if (l[f] !== null) extras[f] = l[f];
   return {
-    listingType: l.listingType,
-    propertyType: l.propertyType,
+    listingTypes: l.offers.map((o) => o.listingType),
+    propertyTypes: l.propertyTypes,
     bhk: l.bhk,
     areaValue: str(l.areaValue),
     areaUnit: l.areaUnit,
@@ -140,10 +144,14 @@ export function listingToDraft(l: ListingDetail): PostDraft {
     roadWidthFt: str(l.roadWidthFt),
     isCornerPlot: l.isCornerPlot,
     furnishing: l.furnishing,
-    price: str(l.price),
+    prices: Object.fromEntries(l.offers.map((o) => [o.listingType, str(o.price)])),
+    deposits: Object.fromEntries(
+      l.offers
+        .filter((o) => o.securityDeposit !== null)
+        .map((o) => [o.listingType, str(o.securityDeposit)]),
+    ),
     isNegotiable: l.isNegotiable,
     maintenanceMonthly: str(l.maintenanceMonthly),
-    securityDeposit: str(l.securityDeposit),
     lat: l.location.lat,
     lng: l.location.lng,
     address: l.address,
@@ -193,16 +201,19 @@ export function draftToInput(
   draft: PostDraft,
   photos: ListingPhotoInput[] = [],
 ): CreateListingInput {
-  const land = draft.propertyType ? isLand(draft.propertyType) : false;
-  const residential = draft.propertyType ? isResidentialUnit(draft.propertyType) : false;
-  const rental = draft.listingType ? isRentalListing(draft.listingType) : false;
+  const land = isLandOnly(draft.propertyTypes);
+  const residential = hasResidentialUnit(draft.propertyTypes);
   const length = parseNumber(draft.plotLengthFt);
   const width = parseNumber(draft.plotWidthFt);
 
   return {
     ...draft.extras,
-    listingType: draft.listingType as ListingType,
-    propertyType: draft.propertyType as PropertyType,
+    offers: draft.listingTypes.map((t) => ({
+      listingType: t,
+      price: parseNumber(draft.prices[t] ?? '') as number,
+      securityDeposit: isRentalListing(t) ? parseNumber(draft.deposits[t] ?? '') : undefined,
+    })),
+    propertyTypes: draft.propertyTypes,
     title: text(draft.title) ?? suggestedTitle(draft),
     description: text(draft.description),
     bhk: residential && draft.bhk !== null ? draft.bhk : undefined,
@@ -221,10 +232,8 @@ export function draftToInput(
     isCornerPlot: land ? draft.isCornerPlot : false,
     facing: draft.facing ?? undefined,
     furnishing: residential ? (draft.furnishing ?? undefined) : undefined,
-    price: parseNumber(draft.price) as number,
     isNegotiable: draft.isNegotiable,
     maintenanceMonthly: land ? undefined : parseNumber(draft.maintenanceMonthly),
-    securityDeposit: rental ? parseNumber(draft.securityDeposit) : undefined,
     location: {
       lat: draft.lat as number,
       lng: draft.lng as number,
@@ -239,19 +248,20 @@ export function draftToInput(
 }
 
 export function suggestedTitle(draft: PostDraft): string {
-  if (!draft.propertyType) return '';
+  const [propertyType] = draft.propertyTypes;
+  if (!propertyType) return '';
   return suggestListingTitle({
-    propertyType: draft.propertyType,
-    bhk: isResidentialUnit(draft.propertyType) ? draft.bhk : null,
+    propertyType,
+    bhk: hasResidentialUnit(draft.propertyTypes) ? draft.bhk : null,
     areaValue: parseNumber(draft.areaValue) ?? null,
     areaUnit: draft.areaUnit,
     locality: draft.locality,
   });
 }
 
-/** Kis step mein kaunse fields (error ka path ka pehla hissa) */
+/** Kis step mein kaunse fields (error key ka pehla hissa) */
 const STEP_FIELDS: Record<PostStep, string[]> = {
-  type: ['listingType', 'propertyType'],
+  type: ['listingTypes', 'propertyTypes'],
   details: [
     'bhk',
     'area',
@@ -263,21 +273,46 @@ const STEP_FIELDS: Record<PostStep, string[]> = {
     'furnishing',
     'isCornerPlot',
   ],
-  price: ['price', 'isNegotiable', 'maintenanceMonthly', 'securityDeposit'],
+  price: ['price', 'deposit', 'isNegotiable', 'maintenanceMonthly'],
   location: ['location'],
   photos: ['photos', 'title', 'description'],
 };
 
-/** Zod ke English errors ki jagah aasaan Hinglish (jahan schema ka apna message nahi hai) */
+/** Server ka path (offers.1.price) → screen ki key (price.rent); `offers` khud = listing type chuno */
+function errorKey(path: PropertyKey[], draft: PostDraft): string {
+  if (path[0] === 'offers') {
+    if (path.length === 1) return 'listingTypes';
+    const type = draft.listingTypes[Number(path[1])];
+    return `${path[2] === 'securityDeposit' ? 'deposit' : 'price'}.${type}`;
+  }
+  return path.map(String).join('.');
+}
+
+/** Listing type ke hisaab se price ka label — ek hi type ho to seedha "Price" / "Monthly rent" */
+export function priceLabel(type: ListingType, multiple: boolean): string {
+  const base: Record<ListingType, string> = {
+    sale: multiple ? 'Sale price' : 'Price',
+    resale: multiple ? 'Resale price' : 'Price',
+    rent: 'Monthly rent',
+    lease: 'Lease rent / month',
+    pg: 'PG rent / month (per bed)',
+  };
+  return `${base[type]} (₹)`;
+}
+
+export const depositLabel = (type: ListingType, multiple: boolean) =>
+  `${multiple ? `${LISTING_TYPE_LABELS[type]} security deposit` : 'Security deposit'} (₹, optional)`;
+
+/** Zod ke technical errors ki jagah aasaan English hint (jahan schema ka apna message nahi hai) */
 const FIELD_HINTS: Record<string, string> = {
-  listingType: 'Choose a listing type',
-  propertyType: 'Choose a property type',
+  listingTypes: 'Choose at least one: Sale, Rent, PG…',
+  propertyTypes: 'Choose at least one property type',
   'area.value': 'Enter the area',
   totalFloors: 'Enter total floors in the building',
   roadWidthFt: 'Enter a valid road width (ft)',
   price: 'Enter the price (numbers only, e.g. 18500000)',
+  deposit: 'Deposit must be a number',
   maintenanceMonthly: 'Maintenance must be a number',
-  securityDeposit: 'Deposit must be a number',
   'location.lat': 'Set a location: tap "Use my location" or pick a city',
   'location.lng': 'Set a location: tap "Use my location" or pick a city',
   'location.address': 'Enter the address (at least 5 characters)',
@@ -296,11 +331,21 @@ export function stepErrors(
   const result = createListingSchema.safeParse(draftToInput(draft, photos));
   if (!result.success) {
     for (const issue of result.error.issues) {
-      const key = issue.path.map(String).join('.');
-      if (!STEP_FIELDS[step].includes(String(issue.path[0])) || errors[key]) continue;
-      // Hamare schema ke custom (Hinglish) messages rakho, baaki ke liye hint
-      errors[key] = issue.code === 'custom' ? issue.message : (FIELD_HINTS[key] ?? issue.message);
+      const key = errorKey(issue.path, draft);
+      const head = key.split('.')[0]!;
+      if (!STEP_FIELDS[step].includes(head) || errors[key]) continue;
+      // Schema ke custom messages rakho, baaki ke liye aasaan hint
+      errors[key] =
+        issue.code === 'custom'
+          ? issue.message
+          : (FIELD_HINTS[key] ?? FIELD_HINTS[head] ?? issue.message);
     }
+  }
+  if (step === 'type') {
+    // Ye rules poore form ke valid hone ka intezaar nahi karte
+    const typeErrors = listingTypeIssues(draft.listingTypes, draft.propertyTypes);
+    if (typeErrors.listingTypes) errors.listingTypes = typeErrors.listingTypes;
+    if (typeErrors.propertyTypes) errors.propertyTypes = typeErrors.propertyTypes;
   }
   if (step === 'photos' && draft.photos.length < MIN_PHOTOS) {
     errors.photos = `Add at least ${MIN_PHOTOS} photo — listings with photos get more leads`;

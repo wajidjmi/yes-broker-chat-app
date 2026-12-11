@@ -15,9 +15,9 @@ test('broker wizard se property post karta hai (photo ke saath), buyer feed mein
   await button(page, 'Post property').click();
   await expect(visible(page, 'What are you posting?')).toBeVisible();
   await button(page, 'Next').click();
-  await expect(visible(page, 'Choose a property type')).toBeVisible(); // bina chune aage nahi
-  await page.getByRole('radio', { name: 'Sale', exact: true }).click();
-  await page.getByRole('radio', { name: 'Flat', exact: true }).click();
+  await expect(visible(page, 'Choose at least one property type')).toBeVisible(); // bina chune aage nahi
+  await page.getByRole('checkbox', { name: 'Sale', exact: true }).click();
+  await page.getByRole('checkbox', { name: 'Flat', exact: true }).click();
   await button(page, 'Next').click();
 
   // Step 2: Details

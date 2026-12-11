@@ -33,12 +33,28 @@ export interface ListingPhoto {
   height: number | null;
 }
 
+/** Ek listing type ki price (Sale ₹1.85 Cr, Rent ₹45,000/month…) */
+export interface ListingOffer {
+  listingType: ListingType;
+  price: number;
+  /** Rent mein bhi area se nikalta hai; app sirf sale pe dikhata hai */
+  pricePerSqft: number;
+  securityDeposit: number | null;
+}
+
 /** Feed / search list mein ek card */
 export interface ListingCard {
   id: string;
   status: ListingStatus;
+  /**
+   * Card pe dikhne wala offer: search mein Rent filter ho to rent wala, warna pehla.
+   * (`price`, `pricePerSqft` bhi isi ke.) Saare offers `offers` mein.
+   */
   listingType: ListingType;
+  offers: ListingOffer[];
+  /** Pehla property type (title / icon ke liye); saare `propertyTypes` mein */
   propertyType: PropertyType;
+  propertyTypes: PropertyType[];
   title: string;
   bhk: number | null;
   areaValue: number;
@@ -71,6 +87,7 @@ export interface ListingDetail extends ListingCard {
   isCornerPlot: boolean;
   facing: Facing | null;
   maintenanceMonthly: number | null;
+  /** Dikhne wale offer ka deposit (har offer ka `offers` mein) */
   securityDeposit: number | null;
   furnishing: Furnishing | null;
   possession: PossessionStatus | null;

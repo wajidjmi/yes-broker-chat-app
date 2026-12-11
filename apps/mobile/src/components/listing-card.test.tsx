@@ -2,32 +2,49 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { ListingCard as Listing } from '@yes-broker/schemas';
 import { ListingCard } from './listing-card';
 
-const listing = (overrides: Partial<Listing> = {}): Listing => ({
-  id: 'l1',
-  status: 'active',
-  listingType: 'sale',
-  propertyType: 'flat',
-  title: '3 BHK Flat in Orchid Petals',
-  bhk: 3,
-  areaValue: 1650,
-  areaUnit: 'sqft',
-  areaKind: 'super_built_up',
-  areaSqft: 1650,
-  floor: 4,
-  totalFloors: 12,
-  price: 18_500_000,
-  pricePerSqft: 11212,
-  isNegotiable: false,
-  locality: 'Sector 49',
-  city: 'Gurugram',
-  location: { lat: 28.44, lng: 77.06 },
-  coverPhoto: null,
-  photoCount: 0,
-  postedBy: { id: 'u1', name: 'Ramesh', role: 'broker' },
-  createdAt: new Date(Date.now() - 2 * 3_600_000).toISOString(),
-  distanceKm: null,
-  ...overrides,
-});
+const listing = (overrides: Partial<Listing> = {}): Listing => {
+  const base: Listing = {
+    offers: [],
+    propertyTypes: [],
+    id: 'l1',
+    status: 'active',
+    listingType: 'sale',
+    propertyType: 'flat',
+    title: '3 BHK Flat in Orchid Petals',
+    bhk: 3,
+    areaValue: 1650,
+    areaUnit: 'sqft',
+    areaKind: 'super_built_up',
+    areaSqft: 1650,
+    floor: 4,
+    totalFloors: 12,
+    price: 18_500_000,
+    pricePerSqft: 11212,
+    isNegotiable: false,
+    locality: 'Sector 49',
+    city: 'Gurugram',
+    location: { lat: 28.44, lng: 77.06 },
+    coverPhoto: null,
+    photoCount: 0,
+    postedBy: { id: 'u1', name: 'Ramesh', role: 'broker' },
+    createdAt: new Date(Date.now() - 2 * 3_600_000).toISOString(),
+    distanceKm: null,
+    ...overrides,
+  };
+  // Ek hi offer / type wale purane fixtures — offers aur propertyTypes unhi se
+  return {
+    ...base,
+    offers: overrides.offers ?? [
+      {
+        listingType: base.listingType,
+        price: base.price,
+        pricePerSqft: base.pricePerSqft,
+        securityDeposit: null,
+      },
+    ],
+    propertyTypes: overrides.propertyTypes ?? [base.propertyType],
+  };
+};
 
 describe('ListingCard', () => {
   it('price, rate/sqft, tag, BHK/area/floor aur poster dikhata hai', async () => {
@@ -84,5 +101,21 @@ describe('ListingCard', () => {
   it('"paas mein" search pe distance', async () => {
     await render(<ListingCard listing={listing({ distanceKm: 3.4 })} isMine={false} />);
     expect(screen.getByText('Sector 49, Gurugram · 3.4 km')).toBeTruthy();
+  });
+
+  it('Sale + Rent: tag mein dono, neeche "Also for Rent" ki price', async () => {
+    await render(
+      <ListingCard
+        listing={listing({
+          offers: [
+            { listingType: 'sale', price: 18_500_000, pricePerSqft: 11212, securityDeposit: null },
+            { listingType: 'rent', price: 45_000, pricePerSqft: 27, securityDeposit: 90_000 },
+          ],
+        })}
+        isMine={false}
+      />,
+    );
+    expect(screen.getByText('SALE · RENT')).toBeTruthy();
+    expect(screen.getByText('Also for Rent: ₹45,000/month')).toBeTruthy();
   });
 });

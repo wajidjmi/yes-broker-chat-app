@@ -28,7 +28,7 @@ test('broker Profile se apni listing edit karta hai (price, cover photo); buyer 
   await openTab(b.page, 'Profile');
   await button(b.page, `Edit: ${title}`).click();
   await expect(visible(b.page, 'Edit property')).toBeVisible();
-  await expect(b.page.getByRole('radio', { name: 'Flat', exact: true })).toBeChecked();
+  await expect(b.page.getByRole('checkbox', { name: 'Flat', exact: true })).toBeChecked();
   await button(b.page, 'Next').click();
   await expect(visibleLabel(b.page, 'Area')).toHaveValue('1650');
   await button(b.page, 'Next').click();

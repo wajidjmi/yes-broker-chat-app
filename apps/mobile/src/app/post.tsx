@@ -10,9 +10,9 @@ import {
   formatPrice,
   FURNISHING_LABELS,
   FURNISHINGS,
-  isLand,
+  hasResidentialUnit,
+  isLandOnly,
   isRentalListing,
-  isResidentialUnit,
   LISTING_TYPE_LABELS,
   LISTING_TYPES,
   MAX_LISTING_PHOTOS,
@@ -38,7 +38,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '@/auth/auth-context';
-import { ChoiceChips, type Choice } from '@/components/choice-chips';
+import { ChoiceChips, MultiChoiceChips, type Choice } from '@/components/choice-chips';
 import { PrimaryButton, SecondaryButton, SwitchRow, TextField } from '@/components/form';
 import { StepProgress } from '@/components/step-progress';
 import { resolveMediaUrl, uploadPhoto } from '@/lib/media';
@@ -48,8 +48,10 @@ import {
   emptyDraft,
   listingToDraft,
   makeCover,
+  depositLabel,
   parseNumber,
   POST_STEP_LABELS,
+  priceLabel,
   POST_STEPS,
   stepErrors,
   suggestedTitle,
@@ -96,21 +98,31 @@ function Section({
 function TypeStep({ draft, set, errors }: StepProps) {
   return (
     <>
-      <Section label="Listing type" error={errors.listingType}>
-        <ChoiceChips
+      <Text style={styles.hint}>
+        You can choose more than one — e.g. Sale and Rent, or Shop and Office.
+      </Text>
+      <Section label="Listing type" error={errors.listingTypes}>
+        <MultiChoiceChips
           label="Listing type"
           options={choices(LISTING_TYPES, LISTING_TYPE_LABELS)}
-          value={draft.listingType}
-          onChange={(listingType) => set({ listingType })}
+          values={draft.listingTypes}
+          onChange={(listingTypes) => set({ listingTypes })}
         />
       </Section>
-      <Section label="Property type" error={errors.propertyType}>
-        <ChoiceChips
+      <Section label="Property type" error={errors.propertyTypes}>
+        <MultiChoiceChips
           label="Property type"
           options={choices(PROPERTY_TYPES, PROPERTY_TYPE_LABELS)}
-          value={draft.propertyType}
-          onChange={(propertyType) =>
-            set({ propertyType, areaKind: isLand(propertyType) ? 'plot' : 'super_built_up' })
+          values={draft.propertyTypes}
+          onChange={(propertyTypes) =>
+            set({
+              propertyTypes,
+              areaKind: isLandOnly(propertyTypes)
+                ? 'plot'
+                : draft.areaKind === 'plot'
+                  ? 'super_built_up'
+                  : draft.areaKind,
+            })
           }
         />
       </Section>
@@ -120,8 +132,8 @@ function TypeStep({ draft, set, errors }: StepProps) {
 
 // ---------- Step 2: Details ----------
 function DetailsStep({ draft, set, errors }: StepProps) {
-  const land = draft.propertyType ? isLand(draft.propertyType) : false;
-  const residential = draft.propertyType ? isResidentialUnit(draft.propertyType) : false;
+  const land = isLandOnly(draft.propertyTypes);
+  const residential = hasResidentialUnit(draft.propertyTypes);
   return (
     <>
       {residential && (
@@ -241,31 +253,60 @@ function DetailsStep({ draft, set, errors }: StepProps) {
 }
 
 // ---------- Step 3: Price ----------
-function PriceStep({ draft, set, errors }: StepProps) {
-  const rental = draft.listingType ? isRentalListing(draft.listingType) : false;
-  const land = draft.propertyType ? isLand(draft.propertyType) : false;
-  const price = parseNumber(draft.price);
+/** Ek listing type ki price (+ rent pe deposit) — Sale + Rent chuna ho to dono ke alag */
+function OfferPrice({
+  type,
+  draft,
+  set,
+  errors,
+}: StepProps & { type: (typeof LISTING_TYPES)[number] }) {
+  const multiple = draft.listingTypes.length > 1;
+  const text = draft.prices[type] ?? '';
+  const price = parseNumber(text);
   const area = parseNumber(draft.areaValue);
   const valid = price !== undefined && !Number.isNaN(price) && price > 0;
+  const rental = isRentalListing(type);
   return (
-    <>
+    <View style={styles.offer}>
       <TextField
-        label={rental ? 'Monthly rent (₹)' : 'Price (₹)'}
+        label={priceLabel(type, multiple)}
         prefix="₹"
-        value={draft.price}
-        onChangeText={(p) => set({ price: p })}
+        value={text}
+        onChangeText={(p) => set({ prices: { ...draft.prices, [type]: p } })}
         keyboardType="number-pad"
         placeholder={rental ? '38000' : '18500000'}
-        error={errors.price}
+        error={errors[`price.${type}`]}
       />
-      {valid && draft.listingType && (
+      {valid && (
         <Text style={styles.hint}>
-          {`= ${formatPrice(price, draft.listingType)}`}
+          {`= ${formatPrice(price, type)}`}
           {!rental && area && area > 0
             ? ` · ₹${formatIndianNumber(pricePerSqft(price, { value: area, unit: draft.areaUnit }))} / sqft`
             : ''}
         </Text>
       )}
+      {rental && (
+        <TextField
+          label={depositLabel(type, multiple)}
+          value={draft.deposits[type] ?? ''}
+          onChangeText={(d) => set({ deposits: { ...draft.deposits, [type]: d } })}
+          keyboardType="number-pad"
+          placeholder="90000"
+          error={errors[`deposit.${type}`]}
+        />
+      )}
+    </View>
+  );
+}
+
+function PriceStep(props: StepProps) {
+  const { draft, set, errors } = props;
+  const land = isLandOnly(draft.propertyTypes);
+  return (
+    <>
+      {draft.listingTypes.map((t) => (
+        <OfferPrice key={t} type={t} {...props} />
+      ))}
       <SwitchRow
         label="Negotiable"
         value={draft.isNegotiable}
@@ -279,16 +320,6 @@ function PriceStep({ draft, set, errors }: StepProps) {
           keyboardType="number-pad"
           placeholder="4500"
           error={errors.maintenanceMonthly}
-        />
-      )}
-      {rental && (
-        <TextField
-          label="Security deposit (₹, optional)"
-          value={draft.securityDeposit}
-          onChangeText={(securityDeposit) => set({ securityDeposit })}
-          keyboardType="number-pad"
-          placeholder="90000"
-          error={errors.securityDeposit}
         />
       )}
     </>
@@ -623,10 +654,10 @@ export default function PostPropertyScreen() {
         <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
           <View style={{ gap: 2 }}>
             <Text style={styles.stepTitle}>{STEP_TITLES[step]}</Text>
-            {draft.listingType && draft.propertyType && step !== 'type' && (
+            {draft.listingTypes.length > 0 && draft.propertyTypes.length > 0 && step !== 'type' && (
               <Text
                 style={styles.hint}
-              >{`${PROPERTY_TYPE_LABELS[draft.propertyType]} · ${LISTING_TYPE_LABELS[draft.listingType]}`}</Text>
+              >{`${draft.propertyTypes.map((t) => PROPERTY_TYPE_LABELS[t]).join(', ')} · ${draft.listingTypes.map((t) => LISTING_TYPE_LABELS[t]).join(', ')}`}</Text>
             )}
           </View>
           <StepBody draft={draft} set={set} errors={errors} />
@@ -707,6 +738,8 @@ const styles = StyleSheet.create({
     borderRadius: 4,
     overflow: 'hidden',
   },
+  /** Sale + Rent dono ho to har offer ka apna dabba */
+  offer: { gap: spacing.sm },
   makeCover: {
     position: 'absolute',
     left: 6,
