@@ -432,6 +432,25 @@ chahiye; token ke liye EAS project ID chahiye (`eas init`). Ye na ho to app chup
 **Kyun gateway se seedha, queue nahi:** abhi 50 brokers — ek HTTP call kaafi. `PushSender` interface hai; scale pe
 BullMQ worker wahi interface use karega, gateway sirf job daalega. Push fail ho to message nahi rukta (ack pehle).
 
+### 7.7 Map (Leaflet + OpenStreetMap)
+
+```
+components/map/map-html.ts  → buildMapHtml(config): ek poora HTML page (Leaflet CDN se, OSM tiles)
+components/map/map-view.tsx      → phone: react-native-webview (Expo Go mein bhi), baseUrl = API_URL
+components/map/map-view.web.tsx  → web: <iframe srcdoc sandbox="allow-scripts"> (app ka token map tak nahi pahunchta)
+Map → app: JSON message { source: 'yb-map', type: 'pin' | 'move' | 'ready' } → parseMapEvent()
+```
+
+- **Post wizard (Location):** GPS / city ke baad map pe pin — khiskao ya map pe tap karo → `lat/lng` draft mein.
+  Map tab dobara banta hai jab location bahar se badle (`key`), pin khiskane pe nahi (warna loop).
+- **Home → Map:** jitni listings load hui (feed), unke price pins (`compactPrice`: "₹1.95 Cr", "₹45k/mo");
+  pin tap → neeche `ListingRow` preview → detail.
+- **Listing detail:** Address ke neeche chhota map (zoom/drag band) + "Open in Google Maps".
+
+**Kyun Google Maps / react-native-maps nahi:** web pe nahi chalta, API key + billing chahiye, aur naye SDK pe
+development build. Leaflet phone (Expo Go) + browser dono pe ek hi code. **Dhyan:** OSM ke free tiles halke use
+ke liye hain — beta ke baad `TILE_URL` paid provider (MapTiler / Stadia, key ke saath) pe. CARTO ab key maangta hai.
+
 ## 8. App ka state kaise chalta hai
 
 ```
@@ -585,7 +604,7 @@ Har layer apni jagah, har layer ka apna test — yahi **component-based + DRY** 
 1. Deploy (beta brokers ke liye) + development build (`eas init`, FCM / APNs keys) taaki push chale, photos S3 + CDN pe
 2. Call button + number masking (privacy), "Report fake listing"
 3. Purani photos (edit mein hatai hui) disk se saaf karna — background job
-4. Map pe exact pin (abhi GPS ya city center), chat mein property card
+4. Chat mein property card; map tiles paid provider pe (traffic badhne pe)
 5. Load testing (k6) — 1k → 10k → 50k connections
 6. Beta: 50 brokers
 
