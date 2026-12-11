@@ -1,11 +1,11 @@
-import type { PresenceUpdate, PublicUser } from '@yes-broker/schemas';
+import type { ConversationMemberState, PresenceUpdate } from '@yes-broker/schemas';
 import { StyleSheet, Text, View } from 'react-native';
 import { displayName, lastSeenLabel } from '@/lib/format';
 import { colors } from '@/theme';
 import { Avatar } from './avatar';
 
 interface Props {
-  peer: PublicUser;
+  peer: ConversationMemberState;
   presence: PresenceUpdate | undefined;
   isTyping: boolean;
 }

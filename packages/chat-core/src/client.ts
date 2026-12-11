@@ -308,7 +308,7 @@ export class ChatClient {
         if (ack.ok) {
           this.dequeue();
           this.onServerMessage(ack.message);
-        } else if (ack.code === 'internal') {
+        } else if (ack.code === 'internal' || ack.code === 'rate_limited') {
           this.scheduleRetry(item);
           return;
         } else {

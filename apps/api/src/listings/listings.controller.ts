@@ -37,6 +37,8 @@ import { z } from 'zod';
 import { AuthGuard, CurrentUser } from '../auth/auth.guard';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { DB } from '../db/db.module';
+import { RateLimit } from '../rate-limit/rate-limit';
+import { RULES } from '../rate-limit/rules';
 
 const uuidPipe = new ZodValidationPipe(z.uuid());
 
@@ -54,6 +56,7 @@ export class ListingsController {
   }
 
   @Post()
+  @RateLimit(RULES.postListing)
   create(
     @CurrentUser() me: AccessTokenClaims,
     @Body(new ZodValidationPipe(createListingRequestSchema)) body: CreateListing,
@@ -75,6 +78,7 @@ export class ListingsController {
 
   /** Apni listing edit — poora form dobara (POST wali hi validation), photos nayi list */
   @Put(':id')
+  @RateLimit(RULES.editListing)
   async update(
     @CurrentUser() me: AccessTokenClaims,
     @Param('id', uuidPipe) id: string,
@@ -88,6 +92,7 @@ export class ListingsController {
 
   /** Sold / Rented / wapas Live — sirf apni listing */
   @Patch(':id/status')
+  @RateLimit(RULES.editListing)
   async setStatus(
     @CurrentUser() me: AccessTokenClaims,
     @Param('id', uuidPipe) id: string,

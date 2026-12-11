@@ -30,7 +30,14 @@ export interface MyProfile extends PublicUser {
   companyName: string | null;
 }
 
-export interface ConversationMemberState extends PublicUser {
+/**
+ * Chat ka doosra member. Phone sirf "number se" shuru hui chat mein (wahan number pehle se pata hai);
+ * listing se shuru hui chat mein kabhi nahi — number masking.
+ */
+export interface ConversationMemberState {
+  id: string;
+  name: string | null;
+  phone: string | null;
   lastDeliveredSeq: number;
   lastReadSeq: number;
 }
@@ -112,6 +119,11 @@ export const startConversationSchema = z
   .refine((d) => d.phone !== undefined || d.listingId !== undefined, {
     message: 'A phone number or listing is required',
     path: ['phone'],
+  })
+  // Dono ek saath nahi — warna kisi aur ki listing kisi bhi chat se jud jaati (uske "leads" badh jaate)
+  .refine((d) => !(d.phone !== undefined && d.listingId !== undefined), {
+    message: 'Send either a phone number or a listing, not both',
+    path: ['listingId'],
   });
 export type StartConversation = z.output<typeof startConversationSchema>;
 
@@ -143,7 +155,15 @@ export type Typing = z.output<typeof typingSchema>;
 
 export const presenceQuerySchema = z.object({ userIds: z.array(z.uuid()).max(500) });
 
-export type AckError = { ok: false; code: 'invalid' | 'forbidden' | 'internal'; message: string };
+/** rate_limited = thodi der baad dobara bhejo (internal jaisa — message outbox mein rehta hai) */
+export type AckError = {
+  ok: false;
+  code: 'invalid' | 'forbidden' | 'internal' | 'rate_limited';
+  message: string;
+};
+
+/** Ek user ek minute mein itne messages (sabhi devices mila ke). Offline outbox ki bauchhar bhi isme aa jaati hai */
+export const CHAT_MESSAGES_PER_MINUTE = 120;
 export type Ack<T> = ({ ok: true } & T) | AckError;
 
 export interface ReceiptUpdate {

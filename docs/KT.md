@@ -23,25 +23,28 @@ Ek hi codebase se **Android, iPhone, Website** (aur baad mein Desktop) app banti
 
 ### Abhi kya bana hua hai (status)
 
-| Hissa                                      | Status       | Kahaan                                                      |
-| ------------------------------------------ | ------------ | ----------------------------------------------------------- |
-| Monorepo, CI, lint, tests                  | ✅ Done      | root, `.github/workflows/ci.yml`                            |
-| Shared validation (property, chat)         | ✅ Done      | `packages/schemas`                                          |
-| Database schema (users, listings, chat)    | ✅ Done      | `packages/db`                                               |
-| OTP login (dev mode: 123456)               | ✅ Done      | `apps/api/src/auth`                                         |
-| Real-time 1:1 chat (ticks, typing, online) | ✅ Done      | `apps/chat-gateway`, `packages/chat-core`, `apps/mobile`    |
-| UI design (5 screens final)                | ✅ Done      | Design canvas — link `docs/DECISIONS.md` mein               |
-| Home feed (design B) + bottom nav          | ✅ Done      | `apps/mobile/src/app/(tabs)`, `GET /v1/listings`            |
-| Property post wizard (design A) + photos   | ✅ Done      | `apps/mobile/src/app/post.tsx`, `/v1/listings`, `/v1/media` |
-| Listing pe "Chat" (poster se chat)         | ✅ Done      | `POST /v1/conversations { listingId }`                      |
-| Listing detail (design B)                  | ✅ Done      | `apps/mobile/src/app/listing/[id].tsx`                      |
-| Search + filters + sort (design A)         | ✅ Done      | `(tabs)/search.tsx`, `GET /v1/listings`                     |
-| Profile / My business (design C)           | ✅ Done      | `(tabs)/profile.tsx`, `/v1/me/listings`, status endpoint    |
-| Listing edit (same wizard, pehle se bhara) | ✅ Done      | `post.tsx?edit=<id>`, `PUT /v1/listings/:id`                |
-| Chat mein photo (bhejo, poori screen)      | ✅ Done      | `chat-core` `sendImage`, `MessageBubble`, `chat/[id].tsx`   |
-| Map pin, push notifications                | ⏳ Baaki     | —                                                           |
-| Listing pe Call (number masking)           | 🟡 Dev mode  | `apps/api/src/calls`, `POST /v1/listings/:id/call`          |
-| Website (Next.js), Desktop                 | ⏳ Baad mein | —                                                           |
+| Hissa                                      | Status       | Kahaan                                                       |
+| ------------------------------------------ | ------------ | ------------------------------------------------------------ |
+| Monorepo, CI, lint, tests                  | ✅ Done      | root, `.github/workflows/ci.yml`                             |
+| Shared validation (property, chat)         | ✅ Done      | `packages/schemas`                                           |
+| Database schema (users, listings, chat)    | ✅ Done      | `packages/db`                                                |
+| OTP login (dev mode: 123456)               | ✅ Done      | `apps/api/src/auth`                                          |
+| Real-time 1:1 chat (ticks, typing, online) | ✅ Done      | `apps/chat-gateway`, `packages/chat-core`, `apps/mobile`     |
+| UI design (5 screens final)                | ✅ Done      | Design canvas — link `docs/DECISIONS.md` mein                |
+| Home feed (design B) + bottom nav          | ✅ Done      | `apps/mobile/src/app/(tabs)`, `GET /v1/listings`             |
+| Property post wizard (design A) + photos   | ✅ Done      | `apps/mobile/src/app/post.tsx`, `/v1/listings`, `/v1/media`  |
+| Listing pe "Chat" (poster se chat)         | ✅ Done      | `POST /v1/conversations { listingId }`                       |
+| Listing detail (design B)                  | ✅ Done      | `apps/mobile/src/app/listing/[id].tsx`                       |
+| Search + filters + sort (design A)         | ✅ Done      | `(tabs)/search.tsx`, `GET /v1/listings`                      |
+| Profile / My business (design C)           | ✅ Done      | `(tabs)/profile.tsx`, `/v1/me/listings`, status endpoint     |
+| Listing edit (same wizard, pehle se bhara) | ✅ Done      | `post.tsx?edit=<id>`, `PUT /v1/listings/:id`                 |
+| Chat mein photo (bhejo, poori screen)      | ✅ Done      | `chat-core` `sendImage`, `MessageBubble`, `chat/[id].tsx`    |
+| Push notifications (code; build baaki)     | 🟡 Code      | `apps/chat-gateway/src/push.ts`, `src/notifications`         |
+| Map pin + Home map view                    | ✅ Done      | `src/components/map`, `post.tsx`, `(tabs)/index.tsx`         |
+| Rate limits + security fixes               | ✅ Done      | `packages/auth/src/rate-limit.ts`, `apps/api/src/rate-limit` |
+| Privacy Policy + Terms (draft)             | 🟡 Draft     | `apps/mobile/src/legal`, `docs/legal/README.md`              |
+| Listing pe Call (number masking)           | 🟡 Dev mode  | `apps/api/src/calls`, `POST /v1/listings/:id/call`           |
+| Website (Next.js), Desktop                 | ⏳ Baad mein | —                                                            |
 
 Poora roadmap: `docs/PLAN.md`. Har decision ka "kyun": `docs/DECISIONS.md`.
 
@@ -179,6 +182,10 @@ api-client <-- chat-core <-- mobile
 
 JWT token banana (`sign`) aur check karna (`verify`). Secret kam se kam 32 characters. API login pe token deta hai,
 gateway connect pe wahi token check karta hai.
+
+Yahin **rate limiter** bhi hai (`rate-limit.ts`): `RedisRateLimiter` (Lua script: INCR + expiry ek atomic step,
+sab servers ki ek ginti) aur `MemoryRateLimiter` (tests / bina Redis). Package ioredis pe depend nahi karta —
+bas `eval()` wala object chahiye. API aur gateway dono yahi use karte hain (section 7.9).
 
 ### 5.4 `apps/api` — REST API (NestJS)
 
@@ -467,6 +474,57 @@ Buyer detail pe "Call" → POST /v1/listings/:id/call
 - **Abhi (dev):** koi call nahi lagti; app mein saaf message "Calling isn't set up yet (dev mode)…".
 - **Limit kyun:** har masked call ka paisa lagta hai + spam rokna. `call_requests` aage broker ke leads / CRM mein.
 
+### 7.9 Security + rate limits
+
+**Rate limit kaise lagta hai (API):**
+
+```
+Request → [har IP: 600/min middleware] → AuthGuard (req.user) → RateLimitGuard (@RateLimit(...) wale rules)
+  → rule.key(req): IP / user id / phone (phone schema se normalize — "98…" aur "+9198…" ek hi ginti)
+  → limiter.hit("otp-request:phone:+91…", { limit, windowMs }) → zyada? 429 + Retry-After + English message
+```
+
+- Saari limits ek file mein: `apps/api/src/rate-limit/rules.ts`. Route pe `@RateLimit(RULES.upload)`.
+- `@RateLimit` method pe lagta hai, isliye class ke `AuthGuard` ke **baad** chalta hai aur `req.user` milta hai.
+- Localhost (dev / test) pe **IP wali** limits skip hoti hain, kyunki E2E ek computer se bahut users banata hai.
+  Number aur user wali limits wahan bhi chalti hain (integration test: `apps/api/test/security.int.test.ts`).
+- Load balancer ke peeche `TRUST_PROXY=1`, warna sab users ka IP load balancer ka dikhega aur sab ek saath ruk jayenge.
+- **Chat gateway:** `message:send` pe 120/min/user, ginti Redis mein. Zyada hone pe ack `rate_limited` aata hai,
+  aur chat-core use `internal` jaisa maanta hai: message outbox mein rehta hai aur backoff ke baad retry hota hai.
+
+**Security review (2026-12-11) mein kya mila aur kya theek hua:**
+
+| Mila                                                                                  | Fix                                                                                 |
+| ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| Listing se chat → chat list API mein dono ka **phone number** (masking toot rahi thi) | `listConversations`: listing wali chat mein `phone: null`; push title mein bhi nahi |
+| `presence:query` se kisi bhi user ka online / last seen                               | Sirf `getPeerIds` (jinse chat hai)                                                  |
+| Photo link mein koi bhi https URL (tracking pixel)                                    | `mediaUrlSchema` = sirf `/uploads/<naam>.jpg/png/webp`                              |
+| `{ phone, listingId }` dono bhejo → kisi aur ki listing chat se jud jaati             | Schema: dono ek saath nahi                                                          |
+| Kachra feed cursor (galat uuid / decimal) → 500                                       | `decodeCursor` uuid + safe integer check → pehla page                               |
+| OTP pe koi limit nahi (6 digit guess ho sakta tha)                                    | Rate limits upar                                                                    |
+| CORS sab ke liye, `X-Powered-By`, headers nahi; socket 1 MB message                   | `CORS_ORIGINS` env, nosniff / DENY / no-referrer / HSTS; socket 64 KB               |
+
+Theek paaye gaye (dobara check mat karna):
+
+- listing edit / status mein owner check
+- messages / typing / receipt mein membership check
+- SQL hamesha parameterized, LIKE escape
+- upload mein bytes se type check, UUID naam, 10 MB
+- map HTML escape, iframe sandbox
+- token SecureStore / sessionStorage mein
+
+**Abhi baaki:**
+
+- refresh token (abhi 30 din ka access token)
+- "Report listing / user"
+- account delete
+- views ka dedup (ek user baar-baar khole to har baar +1)
+- phone se chat shuru karne pe "ghost user" ban jaata hai, jo abhi sirf rate limit se ruka hai
+
+**Legal:** Privacy Policy + Terms `apps/mobile/src/legal/documents.ts` mein hain (ek jagah, English), aur screen
+`src/app/legal/[doc].tsx` pe dikhti hain. Ye screen `Stack.Protected` ke bahar hai taaki login se pehle bhi khule.
+Launch se pehle ki checklist aur trademark report: `docs/legal/README.md`.
+
 ## 8. App ka state kaise chalta hai
 
 ```
@@ -582,6 +640,10 @@ Har layer apni jagah, har layer ka apna test — yahi **component-based + DRY** 
 - **Sort + pages:** cursor mein sort ka value (date ya price) + id; doosre sort ka cursor aaye to ignore (pehla page).
 - **Photos ka link** DB mein `/uploads/…` (relative) save hota hai, poora `http://<IP>:4000` nahi — Mac ka IP badle to
   bhi purani photos chalein. App `resolveMediaUrl()` se API_URL lagati hai.
+- **Naya route (`src/app/...`) banaya to typecheck "not assignable to type '/' | …" bole:** typed routes ki file
+  (`.expo/types/router.d.ts`) purani hai. Ek baar `pnpm mobile` chalao, file apne aap ban jaati hai.
+- **429 local pe:** rate limit ki ginti Redis mein (`rl:*` keys) rehti hai, isliye `pnpm dev` restart se reset nahi hoti.
+- **Supabase:** Session pooler URL (5432) + `?sslmode=no-verify` + `DATABASE_POOL_MAX=5`. Integration tests phir bhi Docker pe chalte hain.
 
 ---
 
@@ -617,11 +679,12 @@ Har layer apni jagah, har layer ka apna test — yahi **component-based + DRY** 
 
 ## 14. Aage kya (next steps)
 
-1. Deploy (beta brokers ke liye) + development build (`eas init`, FCM / APNs keys) taaki push chale, photos S3 + CDN pe
-2. Call provider (Exotel / Knowlarity) account + class, "Report fake listing"
-3. Purani photos (edit mein hatai hui) disk se saaf karna — background job
-4. Chat mein property card; map tiles paid provider pe (traffic badhne pe)
-5. Load testing (k6) — 1k → 10k → 50k connections
-6. Beta: 50 brokers
+1. **Naam ka faisla** — trademark lawyer (shuruaati check mein medium-high risk, `docs/legal/README.md`); legal details + account delete
+2. Deploy (beta brokers ke liye) + development build (`eas init`, FCM / APNs keys) taaki push chale, photos S3 + CDN pe
+3. Call provider (Exotel / Knowlarity) account + class, "Report fake listing"
+4. Purani photos (edit mein hatai hui) disk se saaf karna — background job
+5. Chat mein property card; map tiles paid provider pe (traffic badhne pe)
+6. Load testing (k6) — 1k → 10k → 50k connections
+7. Beta: 50 brokers
 
 Detail: `docs/PLAN.md` section 7 (Roadmap).

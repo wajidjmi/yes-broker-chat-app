@@ -133,7 +133,7 @@ describe('appendMessage', () => {
       type: 'image',
       conversationId: conv.id,
       clientMsgId: randomUUID(),
-      mediaUrl: 'https://cdn.example.com/a.jpg',
+      mediaUrl: '/uploads/a.jpg',
       width: 800,
       height: 600,
       caption: 'Front view',
@@ -141,7 +141,7 @@ describe('appendMessage', () => {
     expect(message).toMatchObject({
       type: 'image',
       body: 'Front view',
-      payload: { mediaUrl: 'https://cdn.example.com/a.jpg', width: 800, height: 600 },
+      payload: { mediaUrl: '/uploads/a.jpg', width: 800, height: 600 },
     });
   });
 });
@@ -224,6 +224,7 @@ describe('listConversations', () => {
       lastSeq: 2,
       unreadCount: 2,
       lastMessage: { body: 'doosra', senderId: a.id },
+      // Number se bani chat (listing nahi) — number dikhta hai
       peers: [{ id: a.id, phone: a.phone, lastReadSeq: 2 }],
     });
 

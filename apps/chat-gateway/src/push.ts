@@ -96,7 +96,8 @@ export async function notifyOfflineMembers(
   const { invalidTokens } = await push.send(
     tokens.map(({ token }) => ({
       to: token,
-      title: sender?.name ?? sender?.phone ?? 'New message',
+      // Number kabhi nahi (listing chat mein masking) — naam na ho to generic
+      title: sender?.name ?? 'New message',
       body,
       data: { conversationId: message.conversationId },
     })),

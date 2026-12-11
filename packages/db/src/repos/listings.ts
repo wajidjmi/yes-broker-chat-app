@@ -174,14 +174,17 @@ function encodeCursor(sort: Sort, row: Listing, shownPrice: number): string {
   return Buffer.from(JSON.stringify({ s: sort, v: value, id: row.id })).toString('base64url');
 }
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 function decodeCursor(cursor: string, sort: Sort): { value: string | number; id: string } | null {
   try {
     const c = JSON.parse(Buffer.from(cursor, 'base64url').toString()) as Record<string, unknown>;
-    if (c.s !== sort || typeof c.id !== 'string') return null;
+    // Kachra cursor = pehla page (DB tak galat uuid / decimal jaata to 500 aata)
+    if (c.s !== sort || typeof c.id !== 'string' || !UUID_RE.test(c.id)) return null;
     if (
       sort === 'newest'
         ? typeof c.v !== 'string' || Number.isNaN(Date.parse(c.v))
-        : typeof c.v !== 'number'
+        : !Number.isSafeInteger(c.v)
     ) {
       return null;
     }
