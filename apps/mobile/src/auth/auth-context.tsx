@@ -11,6 +11,7 @@ import {
 } from 'react';
 import { API_URL } from '@/config';
 import { tokenStorage } from '@/lib/token-storage';
+import { unregisterPush } from '@/notifications/push-token';
 
 type AuthState =
   | { status: 'loading' }
@@ -69,6 +70,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setState((s) => (s.status === 'signedIn' ? { ...s, user } : s));
       },
       async signOut() {
+        // Token hatne se pehle — API call ko login chahiye
+        await unregisterPush(api);
         tokenRef.current = null;
         await tokenStorage.clear();
         setState({ status: 'signedOut' });

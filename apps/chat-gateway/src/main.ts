@@ -6,6 +6,7 @@ import { createDb } from '@yes-broker/db';
 import { Redis } from 'ioredis';
 import { loadEnv } from './env';
 import { RedisPresenceStore } from './presence';
+import { ExpoPushSender } from './push';
 import { createChatServer } from './server';
 
 /** Local dev mein repo root ka .env. Production mein env vars platform deta hai (wahi jeette hain). */
@@ -34,6 +35,7 @@ async function main() {
     tokens: createTokenService(env.JWT_SECRET),
     presence: new RedisPresenceStore(pub),
     adapter: createAdapter(pub, sub),
+    push: env.PUSH_ENABLED ? new ExpoPushSender({ accessToken: env.EXPO_ACCESS_TOKEN }) : undefined,
   });
 
   http.listen(env.PORT, env.HOST, () => {

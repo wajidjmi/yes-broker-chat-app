@@ -21,6 +21,7 @@ import {
 } from '@yes-broker/schemas';
 import { Server, type Socket } from 'socket.io';
 import type { PresenceStore } from './presence';
+import { notifyOfflineMembers, type PushSender } from './push';
 
 interface SocketData {
   userId: string;
@@ -45,6 +46,8 @@ export interface ChatServerDeps {
   presence: PresenceStore;
   /** Kai gateway servers ke beech messages pahunchane ke liye (Redis adapter) */
   adapter?: Parameters<ChatIo['adapter']>[0];
+  /** Offline members ko notification — na do to push band (tests, ya bina Expo ke) */
+  push?: PushSender;
   logger?: Pick<Console, 'error' | 'info'>;
 }
 
@@ -126,7 +129,16 @@ export function createChatServer(httpServer: HttpServer, deps: ChatServerDeps): 
           const { message, duplicate } = await appendMessage(db, userId, parsed.data);
           ack({ ok: true, message });
           // Retry wala duplicate dobara broadcast nahi hota — receiver sync se le lega
-          if (!duplicate) io.to(members.map(userRoom)).emit('message:new', message);
+          if (!duplicate) {
+            io.to(members.map(userRoom)).emit('message:new', message);
+            // Ack ke baad, alag se — notification slow ho to bhi message nahi rukta
+            if (deps.push) {
+              const push = deps.push;
+              safe('push', async () => {
+                await notifyOfflineMembers({ db, presence, push }, message, members);
+              })();
+            }
+          }
         } catch (err) {
           ack(fail('internal', 'Message could not be saved, please retry'));
           throw err;

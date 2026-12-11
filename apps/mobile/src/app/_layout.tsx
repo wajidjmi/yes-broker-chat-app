@@ -3,6 +3,7 @@ import { StatusBar } from 'expo-status-bar';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { AuthProvider, useAuth } from '@/auth/auth-context';
 import { ChatProvider, useChatReady } from '@/chat/chat-context';
+import { PushRegistration } from '@/notifications/push-registration';
 import { colors } from '@/theme';
 
 function RootStack() {
@@ -26,28 +27,31 @@ function RootStack() {
   }
 
   return (
-    <Stack
-      screenOptions={{
-        headerStyle: { backgroundColor: colors.primary },
-        headerTintColor: colors.headerText,
-        headerTitleStyle: { fontWeight: '600' },
-        // SDK 58: iOS 26 pe header default transparent hota hai — WhatsApp jaisa solid header chahiye
-        headerTransparent: false,
-        contentStyle: { backgroundColor: colors.surface },
-      }}
-    >
-      <Stack.Protected guard={signedIn}>
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="post" options={{ headerShown: false }} />
-        <Stack.Screen name="new-chat" options={{ title: 'New chat' }} />
-        <Stack.Screen name="chat/[id]" options={{ title: '' }} />
-        <Stack.Screen name="listing/[id]" options={{ title: 'Property info' }} />
-        <Stack.Screen name="edit-profile" options={{ title: 'Edit profile' }} />
-      </Stack.Protected>
-      <Stack.Protected guard={!signedIn}>
-        <Stack.Screen name="login" options={{ headerShown: false }} />
-      </Stack.Protected>
-    </Stack>
+    <>
+      {signedIn && <PushRegistration />}
+      <Stack
+        screenOptions={{
+          headerStyle: { backgroundColor: colors.primary },
+          headerTintColor: colors.headerText,
+          headerTitleStyle: { fontWeight: '600' },
+          // SDK 58: iOS 26 pe header default transparent hota hai — WhatsApp jaisa solid header chahiye
+          headerTransparent: false,
+          contentStyle: { backgroundColor: colors.surface },
+        }}
+      >
+        <Stack.Protected guard={signedIn}>
+          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+          <Stack.Screen name="post" options={{ headerShown: false }} />
+          <Stack.Screen name="new-chat" options={{ title: 'New chat' }} />
+          <Stack.Screen name="chat/[id]" options={{ title: '' }} />
+          <Stack.Screen name="listing/[id]" options={{ title: 'Property info' }} />
+          <Stack.Screen name="edit-profile" options={{ title: 'Edit profile' }} />
+        </Stack.Protected>
+        <Stack.Protected guard={!signedIn}>
+          <Stack.Screen name="login" options={{ headerShown: false }} />
+        </Stack.Protected>
+      </Stack>
+    </>
   );
 }
 

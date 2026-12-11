@@ -9,6 +9,7 @@ import type {
   ListMessagesQuery,
   MyListing,
   MyProfile,
+  PushTokenInput,
   UpdateListingStatus,
   startConversationSchema,
   updateProfileSchema,
@@ -87,6 +88,8 @@ export function createApiClient({ baseUrl, getToken, fetch: fetchFn = fetch }: A
     startConversation: (input: z.input<typeof startConversationSchema>) =>
       request<ConversationSummary>('POST', '/v1/conversations', input),
     myListings: () => request<MyListing[]>('GET', '/v1/me/listings'),
+    savePushToken: (input: PushTokenInput) => request<void>('PUT', '/v1/me/push-token', input),
+    deletePushToken: (token: string) => request<void>('DELETE', '/v1/me/push-token', { token }),
     updateListingStatus: (id: string, status: UpdateListingStatus['status']) =>
       request<ListingDetail>('PATCH', `/v1/listings/${id}/status`, { status }),
 
