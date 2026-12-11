@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { latLngSchema } from './common';
+import { latLngSchema, mediaUrlSchema } from './common';
 
 // clientMsgId phone khud banata hai — retry pe server isi se duplicate pakadta hai (idempotency)
 const base = {
@@ -12,7 +12,7 @@ export const sendMessageSchema = z.discriminatedUnion('type', [
   z.object({
     ...base,
     type: z.literal('image'),
-    mediaUrl: z.url({ protocol: /^https$/ }),
+    mediaUrl: mediaUrlSchema,
     width: z.int().positive(),
     height: z.int().positive(),
     caption: z.string().trim().max(1000).optional(),

@@ -25,3 +25,9 @@ export const indianPhoneSchema = z
   .transform((digits) => `+91${digits}`);
 
 export const pincodeSchema = z.string().regex(/^[1-9]\d{5}$/, 'Pincode must be 6 digits');
+
+/** Apne server pe upload hui file (`/uploads/…`) ya kisi CDN ka https link — koi bhi bahar ka http / script link nahi */
+export const mediaUrlSchema = z
+  .string()
+  .max(500)
+  .refine((u) => /^\/uploads\/[\w.-]+$/.test(u) || /^https:\/\//.test(u), 'Invalid photo URL');

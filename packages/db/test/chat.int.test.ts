@@ -79,6 +79,24 @@ describe('appendMessage', () => {
     expect([m1, m2, m3].map((m) => m.message.seq)).toEqual([1, 2, 3]);
   });
 
+  it('photo message: link + size payload mein, caption body mein', async () => {
+    const { a, conv } = await setupChat();
+    const { message } = await appendMessage(db, a.id, {
+      type: 'image',
+      conversationId: conv.id,
+      clientMsgId: randomUUID(),
+      mediaUrl: '/uploads/a.jpg',
+      width: 800,
+      height: 600,
+      caption: 'Lobby',
+    });
+    expect(message).toMatchObject({
+      type: 'image',
+      body: 'Lobby',
+      payload: { mediaUrl: '/uploads/a.jpg', width: 800, height: 600 },
+    });
+  });
+
   it('20 messages ek saath aayein to bhi seq mein koi gap ya duplicate nahi', async () => {
     const { a, b, conv } = await setupChat();
     const results = await Promise.all(

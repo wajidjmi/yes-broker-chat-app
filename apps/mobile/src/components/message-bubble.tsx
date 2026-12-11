@@ -1,7 +1,10 @@
 import type { LocalMessage, TickStatus } from '@yes-broker/chat-core';
+import { imagePayload, type ImagePayload } from '@yes-broker/schemas';
+import { Image } from 'expo-image';
 import { memo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { formatTime } from '@/lib/format';
+import { resolveMediaUrl } from '@/lib/media';
 import { colors, radius, spacing } from '@/theme';
 import { MessageTicks } from './message-ticks';
 
@@ -11,12 +14,61 @@ interface Props {
   /** Sirf apne messages ke liye */
   tick?: TickStatus;
   onRetry?: (message: LocalMessage) => void;
+  /** Photo pe tap → poori screen pe */
+  onOpenImage?: (message: LocalMessage) => void;
+}
+
+const PHOTO_WIDTH = 240;
+
+/** Bubble mein photo ka size: chaudai fix, lambai photo ke ratio se (bahut lambi / chapti nahi) */
+export function photoBoxSize({ width, height }: ImagePayload) {
+  const h = Math.round((PHOTO_WIDTH * height) / width);
+  return { width: PHOTO_WIDTH, height: Math.min(320, Math.max(140, h)) };
 }
 
 const NBSP = ' ';
 
-function MessageBubbleBase({ message, isMine, tick, onRetry }: Props) {
+function MessageBubbleBase({ message, isMine, tick, onRetry, onOpenImage }: Props) {
   const failed = tick === 'failed';
+  const image = imagePayload(message);
+  const meta = (
+    <>
+      <Text style={[styles.time, image && !message.body && styles.onPhoto]}>
+        {formatTime(message.createdAt)}
+      </Text>
+      {isMine && tick && <MessageTicks status={tick} />}
+    </>
+  );
+
+  if (image) {
+    return (
+      <View style={[styles.row, isMine ? styles.rowMine : styles.rowTheirs]}>
+        <Pressable
+          onPress={() => (failed ? onRetry?.(message) : onOpenImage?.(message))}
+          accessibilityRole="button"
+          accessibilityLabel={message.body ? `Photo: ${message.body}` : 'Photo'}
+          accessibilityHint={failed ? 'Tap to resend' : 'Tap to view full screen'}
+          style={[styles.bubble, styles.photoBubble, isMine ? styles.mine : styles.theirs]}
+        >
+          <Image
+            source={{ uri: resolveMediaUrl(image.mediaUrl) }}
+            style={[styles.photo, photoBoxSize(image)]}
+            contentFit="cover"
+            transition={150}
+          />
+          {message.body ? (
+            <Text style={[styles.body, styles.caption]}>
+              {message.body}
+              <Text style={styles.spacer}>{NBSP.repeat(isMine ? 22 : 14)}</Text>
+            </Text>
+          ) : null}
+          <View style={[styles.meta, !message.body && styles.metaOnPhoto]}>{meta}</View>
+        </Pressable>
+        {failed && <Text style={styles.failed}>Not sent — tap to retry</Text>}
+      </View>
+    );
+  }
+
   return (
     <View style={[styles.row, isMine ? styles.rowMine : styles.rowTheirs]}>
       <Pressable
@@ -31,10 +83,7 @@ function MessageBubbleBase({ message, isMine, tick, onRetry }: Props) {
               Non-breaking spaces — web pe normal spaces collapse ho jaate hain. */}
           <Text style={styles.spacer}>{NBSP.repeat(isMine ? 22 : 14)}</Text>
         </Text>
-        <View style={styles.meta}>
-          <Text style={styles.time}>{formatTime(message.createdAt)}</Text>
-          {isMine && tick && <MessageTicks status={tick} />}
-        </View>
+        <View style={styles.meta}>{meta}</View>
       </Pressable>
       {failed && <Text style={styles.failed}>Not sent — tap to retry</Text>}
     </View>
@@ -73,5 +122,17 @@ const styles = StyleSheet.create({
     gap: 3,
   },
   time: { fontSize: 11, color: colors.textMuted },
+  photoBubble: { padding: 3, paddingTop: 3, paddingBottom: 3 },
+  photo: { borderRadius: radius.bubble - 2, backgroundColor: colors.border },
+  caption: { paddingHorizontal: 6, paddingTop: 4, paddingBottom: 2 },
+  metaOnPhoto: {
+    right: 8,
+    bottom: 8,
+    backgroundColor: 'rgba(0,0,0,0.45)',
+    borderRadius: 9,
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+  },
+  onPhoto: { color: '#fff' },
   failed: { fontSize: 11, color: colors.danger, marginTop: 2 },
 });

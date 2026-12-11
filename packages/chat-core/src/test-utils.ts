@@ -8,6 +8,7 @@ import type {
   ServerToClientEvents,
   Typing,
 } from '@yes-broker/schemas';
+import { messageContent } from '@yes-broker/schemas';
 import type { ChatApi } from './client';
 import type { ChatTransport } from './transport';
 
@@ -101,9 +102,14 @@ export function serverMessage(
     seq,
     senderId,
     clientMsgId: input?.clientMsgId ?? `client-${senderId}-${seq}`,
-    type: 'text',
-    body: input && 'body' in input ? (input.body ?? null) : `msg ${seq}`,
-    payload: null,
+    // Asli server jaisa: poora input ho to DB wala body + payload
+    ...(input?.type && input.conversationId
+      ? { type: input.type, ...messageContent(input as SendMessage) }
+      : {
+          type: 'text' as const,
+          body: input && 'body' in input ? (input.body ?? null) : `msg ${seq}`,
+          payload: null,
+        }),
     createdAt: new Date(Date.UTC(2026, 11, 8, 10, 0, seq)).toISOString(),
   };
 }
