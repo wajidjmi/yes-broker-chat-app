@@ -40,6 +40,7 @@ Ek hi codebase se **Android, iPhone, Website** (aur baad mein Desktop) app banti
 | Listing edit (same wizard, pehle se bhara) | ✅ Done      | `post.tsx?edit=<id>`, `PUT /v1/listings/:id`                |
 | Chat mein photo (bhejo, poori screen)      | ✅ Done      | `chat-core` `sendImage`, `MessageBubble`, `chat/[id].tsx`   |
 | Map pin, push notifications                | ⏳ Baaki     | —                                                           |
+| Listing pe Call (number masking)           | 🟡 Dev mode  | `apps/api/src/calls`, `POST /v1/listings/:id/call`          |
 | Website (Next.js), Desktop                 | ⏳ Baad mein | —                                                           |
 
 Poora roadmap: `docs/PLAN.md`. Har decision ka "kyun": `docs/DECISIONS.md`.
@@ -451,6 +452,21 @@ Map → app: JSON message { source: 'yb-map', type: 'pin' | 'move' | 'ready' } �
 development build. Leaflet phone (Expo Go) + browser dono pe ek hi code. **Dhyan:** OSM ke free tiles halke use
 ke liye hain — beta ke baad `TILE_URL` paid provider (MapTiler / Stadia, key ke saath) pe. CARTO ab key maangta hai.
 
+### 7.8 Call with number masking
+
+```
+Buyer detail pe "Call" → POST /v1/listings/:id/call
+  → apni listing? 400 · band (sold/rented)? 409 · ek ghante mein 10 calls ho gayi? 429
+  → CallProvider.connect({ from: buyer ka phone, to: poster ka phone })   ← number sirf server pe
+  → call_requests table mein entry → app ko sirf { status, message } (number kabhi nahi)
+```
+
+- **Asli provider (Exotel / Knowlarity — "click to call"):** pehle buyer ke phone pe call, uthate hi poster se
+  jodta hai. Dono ko provider ka virtual number dikhta hai. Ye sirf ek nayi class (`CallProvider`) hogi + env
+  `CALL_PROVIDER`. Production mein `dev` provider allowed nahi (env check, OTP jaisa).
+- **Abhi (dev):** koi call nahi lagti; app mein saaf message "Calling isn't set up yet (dev mode)…".
+- **Limit kyun:** har masked call ka paisa lagta hai + spam rokna. `call_requests` aage broker ke leads / CRM mein.
+
 ## 8. App ka state kaise chalta hai
 
 ```
@@ -602,7 +618,7 @@ Har layer apni jagah, har layer ka apna test — yahi **component-based + DRY** 
 ## 14. Aage kya (next steps)
 
 1. Deploy (beta brokers ke liye) + development build (`eas init`, FCM / APNs keys) taaki push chale, photos S3 + CDN pe
-2. Call button + number masking (privacy), "Report fake listing"
+2. Call provider (Exotel / Knowlarity) account + class, "Report fake listing"
 3. Purani photos (edit mein hatai hui) disk se saaf karna — background job
 4. Chat mein property card; map tiles paid provider pe (traffic badhne pe)
 5. Load testing (k6) — 1k → 10k → 50k connections
