@@ -115,7 +115,12 @@ docker compose ps      # postgres aur redis dono "healthy" hone chahiye
 ```bash
 pnpm build
 pnpm db:migrate        # "Migrations applied ✔" aana chahiye
+pnpm db:seed           # 10 demo listings (Buy, Rent, Plot, Shop, PG) — app khaali na dikhe
 ```
+
+> Demo listings ki photos `packages/db/seed/photos/` se aati hain (naam: `flat-1.jpg`, `shop-1.jpg`… —
+> wahan ki README dekho). Folder khaali ho to listings bina photo ke banti hain. Dobara chalao to purani
+> demo listings hat ke nayi banti hain. E2E tests ne feed bhar di ho to: `pnpm db:seed -- --hide-e2e`.
 
 **Setup ho gaya! 🎉** Ab neeche "Roz chalana" follow karo.
 
@@ -307,6 +312,7 @@ Local services:
 | `pnpm db:down`          | Postgres + Redis band (data safe)                         |
 | `pnpm db:migrate`       | Database tables banao/update karo                         |
 | `pnpm db:generate`      | Schema badalne ke baad nayi migration file banao          |
+| `pnpm db:seed`          | Demo listings (`-- --hide-e2e` = E2E test listings hatao) |
 | `pnpm build`            | Saare packages build                                      |
 | `pnpm test`             | Unit tests                                                |
 | `pnpm test:integration` | Asli DB + Redis wale tests                                |

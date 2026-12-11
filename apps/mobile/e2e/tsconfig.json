@@ -1,0 +1,9 @@
+{
+  "//": "E2E Node mein chalte hain (Playwright) \u2014 app se alag types (node), app ke types mein Node globals nahi aane chahiye",
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "types": ["node"]
+  },
+  "include": ["**/*.ts", "../playwright.config.ts"],
+  "exclude": []
+}

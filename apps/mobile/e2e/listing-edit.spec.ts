@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import {
   apiListing,
+  apiPhoto,
   apiUser,
   button,
   logIn,
@@ -17,10 +18,11 @@ test('broker Profile se apni listing edit karta hai (price, cover photo); buyer 
   const tag = `E2E${Date.now().toString(36)}`;
   const title = `3 BHK Flat ${tag}`;
   const broker = await apiUser(request, { name: 'Kumar Broker', role: 'broker' });
+  const [photoA, photoB] = [await apiPhoto(request, broker), await apiPhoto(request, broker)];
   await apiListing(request, broker, {
     title,
     reraNumber: 'RERA-E2E-1',
-    photos: [{ url: '/uploads/e2e-a.png' }, { url: '/uploads/e2e-b.png' }],
+    photos: [{ url: photoA }, { url: photoB }],
   });
 
   // ---- Broker: Profile → Edit → wizard pehle se bhara ----
@@ -60,7 +62,7 @@ test('broker Profile se apni listing edit karta hai (price, cover photo); buyer 
   expect(detail).toMatchObject({
     price: 17_500_000,
     reraNumber: 'RERA-E2E-1',
-    coverPhoto: { url: '/uploads/e2e-b.png' },
+    coverPhoto: { url: photoB },
   });
 
   // ---- Buyer: search mein nayi price ----

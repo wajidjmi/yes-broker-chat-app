@@ -205,6 +205,15 @@ export function otherOffersLabel(l: {
   return `Also for ${others.map((o) => `${LISTING_TYPE_LABELS[o.listingType]}: ${formatPrice(o.price, o.listingType)}`).join(' · ')}`;
 }
 
+/** Listing kab post hui: "Posted 9m ago", "Posted yesterday", "Posted 20 Nov" (timeAgo ka lamba roop) */
+export function postedAgo(iso: string, now = new Date()): string {
+  const short = timeAgo(iso, now);
+  if (short === 'now') return 'Posted just now';
+  if (short === 'Yesterday') return 'Posted yesterday';
+  if (/^\d+[mhd]$/.test(short)) return `Posted ${short} ago`;
+  return `Posted ${short}`;
+}
+
 /** Post karte waqt title ka sujhav: "3 BHK Flat in Sector 45" / "Plot 200 gaj in Sector 57" */
 export function suggestListingTitle(input: {
   propertyType: PropertyType;

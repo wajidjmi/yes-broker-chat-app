@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, type APIRequestContext, type Browser, type Page } from '@playwright/test';
 
 export const randomPhone = () => `9${String(Math.floor(Math.random() * 1e9)).padStart(9, '0')}`;
@@ -117,4 +118,20 @@ export async function apiListing(
   });
   expect(res.status()).toBe(201);
   return (await res.json()) as { id: string; title: string };
+}
+
+/** Asli photo upload (nakli link nahi — warna feed mein toota card dikhta hai). Returns "/uploads/…" */
+export async function apiPhoto(request: APIRequestContext, user: ApiUser) {
+  const res = await request.post(`${API}/v1/media`, {
+    headers: user.auth,
+    multipart: {
+      file: {
+        name: 'flat.png',
+        mimeType: 'image/png',
+        buffer: readFileSync('e2e/fixtures/flat.png'),
+      },
+    },
+  });
+  expect(res.ok()).toBe(true);
+  return ((await res.json()) as { url: string }).url;
 }

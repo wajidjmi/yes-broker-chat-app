@@ -5,6 +5,7 @@ import {
   formatIndianNumber,
   formatPrice,
   otherOffersLabel,
+  postedAgo,
   PROPERTY_TYPE_LABELS,
   USER_ROLE_LABELS,
   type ListingCard,
@@ -63,6 +64,7 @@ function ListingRowBase({
         <Text style={styles.meta} numberOfLines={1}>
           {meta}
         </Text>
+        <Text style={styles.meta}>{postedAgo(l.createdAt)}</Text>
         <View style={styles.tags}>
           {l.isNegotiable && <Text style={[styles.tag, styles.warn]}>Negotiable</Text>}
           {l.postedBy.role && <Text style={styles.tag}>{USER_ROLE_LABELS[l.postedBy.role]}</Text>}

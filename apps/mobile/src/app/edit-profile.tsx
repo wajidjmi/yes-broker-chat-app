@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useAuth, useSession } from '@/auth/auth-context';
 import { ChoiceChips } from '@/components/choice-chips';
-import { PrimaryButton, TextField } from '@/components/form';
+import { FieldError, PrimaryButton, TextField } from '@/components/form';
 import { colors, spacing } from '@/theme';
 
 /** Naam, role (Owner / Broker / Builder / Buyer) aur company */
@@ -64,7 +64,7 @@ export default function EditProfileScreen() {
           placeholder="Kumar Realty"
         />
       )}
-      {error && <Text style={styles.error}>{error}</Text>}
+      <FieldError message={error} />
       <PrimaryButton
         title="Save"
         onPress={() => void save()}
@@ -78,5 +78,4 @@ export default function EditProfileScreen() {
 const styles = StyleSheet.create({
   body: { padding: spacing.xl, gap: spacing.xl, backgroundColor: colors.surface, flexGrow: 1 },
   label: { fontSize: 14, color: colors.textMuted, fontWeight: '500' },
-  error: { color: colors.danger, fontSize: 14 },
 });

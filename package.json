@@ -22,7 +22,8 @@
     "mobile": "turbo run build --filter=@yes-broker/mobile^... && pnpm --filter @yes-broker/mobile start",
     "web": "turbo run build --filter=@yes-broker/mobile^... && pnpm --filter @yes-broker/mobile web",
     "test:e2e": "pnpm --filter @yes-broker/mobile test:e2e",
-    "docs:pdf": "node scripts/md-to-pdf.mjs docs/KT.md docs/KT.pdf"
+    "docs:pdf": "node scripts/md-to-pdf.mjs docs/KT.md docs/KT.pdf",
+    "db:seed": "turbo run build --filter=@yes-broker/db && pnpm --filter @yes-broker/db db:seed"
   },
   "devDependencies": {
     "@eslint/js": "catalog:",

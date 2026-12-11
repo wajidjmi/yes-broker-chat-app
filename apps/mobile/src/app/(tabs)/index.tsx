@@ -136,7 +136,7 @@ export default function HomeScreen() {
           <TextInput
             value={search}
             onChangeText={setSearch}
-            placeholder="Area, project ya landmark"
+            placeholder="Area, project or landmark"
             placeholderTextColor={colors.textMuted}
             style={styles.searchInput}
             accessibilityLabel="Search listings"
