@@ -1,5 +1,6 @@
 import {
   bigint,
+  boolean,
   index,
   jsonb,
   pgTable,
@@ -23,6 +24,11 @@ export const conversations = pgTable(
     kind: conversationKind('kind').notNull().default('direct'),
     /** Kis listing ke baare mein chat shuru hui (chat ke upar property card) */
     listingId: uuid('listing_id').references(() => listings.id, { onDelete: 'set null' }),
+    /**
+     * Number type karke shuru hui chat — sirf yahan doosre ka phone dikhta hai. Listing se shuru hui chat mein
+     * kabhi nahi (masking), listing baad mein delete ho jaaye tab bhi.
+     */
+    startedByPhone: boolean('started_by_phone').notNull().default(false),
     /**
      * Same do users + same listing ki ek hi chat bane: sorted user ids + listing id.
      * Dono taraf se ek saath "Chat" dabane pe bhi duplicate nahi banegi.

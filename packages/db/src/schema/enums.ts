@@ -9,6 +9,9 @@ import {
   LISTING_TYPES,
   MEDIA_KINDS,
   MESSAGE_TYPES,
+  REPORT_REASONS,
+  REPORT_STATUSES,
+  REPORT_TARGETS,
   OWNERSHIP_TYPES,
   POSSESSION_STATUSES,
   PROPERTY_TYPES,
@@ -31,3 +34,6 @@ export const listingStatus = pgEnum('listing_status', LISTING_STATUSES);
 export const mediaKind = pgEnum('media_kind', MEDIA_KINDS);
 export const conversationKind = pgEnum('conversation_kind', CONVERSATION_KINDS);
 export const messageType = pgEnum('message_type', MESSAGE_TYPES);
+export const reportReason = pgEnum('report_reason', REPORT_REASONS);
+export const reportTarget = pgEnum('report_target', REPORT_TARGETS);
+export const reportStatus = pgEnum('report_status', REPORT_STATUSES);

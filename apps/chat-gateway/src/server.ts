@@ -2,9 +2,11 @@ import type { Server as HttpServer } from 'node:http';
 import type { RateLimiter, TokenService } from '@yes-broker/auth';
 import {
   appendMessage,
+  findDeletedUserIds,
   findLastSeen,
   getMemberIds,
   getPeerIds,
+  isActiveUser,
   markReceipt,
   touchLastSeen,
   type Database,
@@ -85,6 +87,8 @@ export function createChatServer(httpServer: HttpServer, deps: ChatServerDeps): 
   io.use(async (socket, next) => {
     try {
       const claims = await tokens.verify(String(socket.handshake.auth?.token ?? ''));
+      // Account delete ho chuka → purana token yahan bhi nahi chalega
+      if (!(await isActiveUser(db, claims.sub))) throw new Error('deleted');
       socket.data.userId = claims.sub;
       next();
     } catch {
@@ -109,7 +113,8 @@ export function createChatServer(httpServer: HttpServer, deps: ChatServerDeps): 
       }
       return members.includes(userId) ? members : undefined;
     };
-    const othersIn = (members: string[]) => members.filter((m) => m !== userId).map(userRoom);
+    const othersOf = (members: string[]) => members.filter((m) => m !== userId);
+    const othersIn = (members: string[]) => othersOf(members).map(userRoom);
 
     /** Handler ka error poore server ko na giraye */
     const safe =
@@ -131,6 +136,10 @@ export function createChatServer(httpServer: HttpServer, deps: ChatServerDeps): 
 
         const members = await membersOf(parsed.data.conversationId);
         if (!members) return ack(fail('forbidden', 'You are not a member of this chat'));
+
+        // Doosre ne account delete kar diya — reply nahi jaata (WhatsApp jaisa)
+        if ((await findDeletedUserIds(db, othersOf(members))).length)
+          return ack(fail('forbidden', 'This account has been deleted'));
 
         if (deps.rateLimiter) {
           const r = await deps.rateLimiter.hit(`chat-send:${userId}`, {

@@ -33,6 +33,7 @@ import {
   conversations,
   listingMedia,
   listingOffers,
+  listingViews,
   listings,
   users,
   type Listing,
@@ -349,11 +350,22 @@ export async function listListings(db: Database, query: ListListingsQuery): Prom
 }
 
 /** Detail khuli → views +1 (apni listing dekhne pe nahi) */
+/**
+ * Doosre user ne detail kholi → views +1, par ek user ek din (India ka din) mein sirf ek baar.
+ * listing_views ki primary key dedup karti hai; nayi row bani tabhi count badhta hai (ek hi query, race-safe).
+ */
 export async function recordListingView(db: Database, listingId: string, viewerId: string) {
-  await db
-    .update(listings)
-    .set({ viewsCount: sql`${listings.viewsCount} + 1` })
-    .where(and(eq(listings.id, listingId), ne(listings.postedBy, viewerId)));
+  await db.execute(sql`
+    with seen as (
+      insert into ${listingViews} (listing_id, viewer_id, day)
+      select ${listings.id}, ${viewerId}, (now() at time zone 'Asia/Kolkata')::date
+      from ${listings}
+      where ${listings.id} = ${listingId} and ${listings.postedBy} <> ${viewerId}
+      on conflict do nothing
+      returning listing_id
+    )
+    update ${listings} set views_count = views_count + 1
+    where ${listings.id} in (select listing_id from seen)`);
 }
 
 /** Profile C: meri saari listings (removed chhod ke), views + leads (is listing se shuru hui chats) */

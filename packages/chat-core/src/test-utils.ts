@@ -129,7 +129,14 @@ export function conversation(
     myLastReadSeq: 0,
     unreadCount: 0,
     peers: [
-      { id: peerId, phone: '+919000000000', name: 'Peer', lastDeliveredSeq: 0, lastReadSeq: 0 },
+      {
+        id: peerId,
+        phone: '+919000000000',
+        name: 'Peer',
+        deleted: false,
+        lastDeliveredSeq: 0,
+        lastReadSeq: 0,
+      },
     ],
     ...overrides,
   } satisfies ConversationSummary;

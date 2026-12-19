@@ -1,7 +1,16 @@
 import type { MyProfile, PublicUser } from '@yes-broker/schemas';
-import { eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import type { Database } from '../client';
-import { users, type User } from '../schema';
+import {
+  callRequests,
+  listingMedia,
+  listings,
+  listingViews,
+  messages,
+  pushTokens,
+  users,
+  type User,
+} from '../schema';
 
 export const toPublicUser = (u: Pick<User, 'id' | 'phone' | 'name'>): PublicUser => ({
   id: u.id,
@@ -51,4 +60,85 @@ export async function findLastSeen(
     .select({ id: users.id, lastSeenAt: users.lastSeenAt })
     .from(users)
     .where(inArray(users.id, ids));
+}
+
+/** Login token wala user abhi bhi hai? (account delete ke baad purana token bekaar) */
+export async function isActiveUser(db: Database, id: string): Promise<boolean> {
+  const [row] = await db
+    .select({ id: users.id })
+    .from(users)
+    .where(and(eq(users.id, id), isNull(users.deletedAt)));
+  return !!row;
+}
+
+/** In users mein se kaun delete ho chuke (chat mein reply band karne ke liye) */
+export async function findDeletedUserIds(db: Database, ids: string[]): Promise<string[]> {
+  if (ids.length === 0) return [];
+  const rows = await db
+    .select({ id: users.id })
+    .from(users)
+    .where(and(inArray(users.id, ids), isNotNull(users.deletedAt)));
+  return rows.map((r) => r.id);
+}
+
+/**
+ * Account delete (user ne khud maanga — DPDP erasure, Play / App Store ki shart).
+ *
+ * - Listings (photos, offers, views, calls cascade se) — hamesha ke liye delete
+ * - Push tokens, call requests (dono taraf) — delete
+ * - User row: phone / naam / role / company mita diye. Row isliye rehti hai ki doosre ki chat history
+ *   mein uske bheje messages dikhte rahein (WhatsApp jaisa) — naam ki jagah "Deleted account".
+ * - Usi number se dobara login = bilkul naya account.
+ *
+ * Returns: delete hui listing photos ke links — API unki files disk / S3 se hatati hai.
+ */
+export async function deleteAccount(
+  db: Database,
+  userId: string,
+): Promise<{ photoUrls: string[] }> {
+  return db.transaction(async (tx) => {
+    const mine = tx.select({ id: listings.id }).from(listings).where(eq(listings.postedBy, userId));
+    const photos = await tx
+      .select({ url: listingMedia.url })
+      .from(listingMedia)
+      .where(inArray(listingMedia.listingId, mine));
+
+    await tx
+      .delete(callRequests)
+      .where(or(eq(callRequests.callerId, userId), eq(callRequests.calleeId, userId)));
+    await tx.delete(listings).where(eq(listings.postedBy, userId));
+    await tx.delete(pushTokens).where(eq(pushTokens.userId, userId));
+    await tx.delete(listingViews).where(eq(listingViews.viewerId, userId));
+    // Wahi file kisi aur listing / chat photo mein bhi ho sakti hai — woh nahi mitani
+    const urls = [...new Set(photos.map((p) => p.url))];
+    const stillUsed = urls.length
+      ? await tx
+          .select({ url: listingMedia.url })
+          .from(listingMedia)
+          .where(inArray(listingMedia.url, urls))
+          .union(
+            tx
+              .select({ url: sql<string>`${messages.payload}->>'mediaUrl'` })
+              .from(messages)
+              .where(inArray(sql`${messages.payload}->>'mediaUrl'`, urls)),
+          )
+      : [];
+    const keep = new Set(stillUsed.map((r) => r.url));
+
+    await tx
+      .update(users)
+      .set({
+        // phone unique hai — mitaane ke baad bhi unique rahe, aur kabhi asli number jaisa na lage
+        phone: `deleted:${userId}`,
+        name: null,
+        role: null,
+        companyName: null,
+        avatarUrl: null,
+        isVerified: false,
+        lastSeenAt: null,
+        deletedAt: new Date(),
+      })
+      .where(eq(users.id, userId));
+    return { photoUrls: urls.filter((u) => !keep.has(u)) };
+  });
 }

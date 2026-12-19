@@ -30,7 +30,10 @@ test('do brokers ke beech real-time chat: message, ticks, typing, reply', async 
   await visibleLabel(suresh.page, 'Type a message').fill('Haan');
   await expect(visible(ramesh.page, 'typing…')).toBeVisible();
 
-  await suresh.page.getByRole('button', { name: 'Send' }).filter({ visible: true }).click();
+  await suresh.page
+    .getByRole('button', { name: 'Send', exact: true })
+    .filter({ visible: true })
+    .click();
   await send(suresh.page, 'Kal 11 baje site visit kar lo');
   await expect(visible(ramesh.page, 'Kal 11 baje site visit kar lo')).toBeVisible();
   await expect(visible(ramesh.page, 'online')).toBeVisible();

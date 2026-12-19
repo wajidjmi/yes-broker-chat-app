@@ -14,5 +14,6 @@ import { LocalDiskMediaStorage, MEDIA_STORAGE } from './media.storage';
       useFactory: (env: Env) => new LocalDiskMediaStorage(path.resolve(env.UPLOAD_DIR)),
     },
   ],
+  exports: [MEDIA_STORAGE],
 })
 export class MediaModule {}

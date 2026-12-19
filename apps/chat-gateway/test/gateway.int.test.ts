@@ -5,6 +5,7 @@ import { createAdapter } from '@socket.io/redis-adapter';
 import { createTokenService, type RateLimiter } from '@yes-broker/auth';
 import {
   createDb,
+  deleteAccount,
   getOrCreateDirectConversation,
   pushTokensFor,
   savePushToken,
@@ -310,5 +311,20 @@ describe('rate limit', () => {
     } finally {
       throttled.delete(a.id);
     }
+  });
+});
+
+describe('deleted account', () => {
+  it('delete ke baad purane token se connect nahi; doosra uski chat mein reply nahi kar sakta', async () => {
+    const { a, b, conv } = await setupChat();
+    await deleteAccount(db, b.id);
+
+    await expect(connect(1, b.token)).rejects.toThrow();
+    const ca = await connect(0, a.token);
+    expect(await ca.emitWithAck('message:send', text(conv.id))).toMatchObject({
+      ok: false,
+      code: 'forbidden',
+      message: 'This account has been deleted',
+    });
   });
 });

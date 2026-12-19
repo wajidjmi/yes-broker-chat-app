@@ -18,6 +18,8 @@ describe('format', () => {
   it('naam na ho to number formatted', () => {
     expect(displayName({ name: null, phone: '+919876543210' })).toBe('+91 98765 43210');
     expect(displayName({ name: 'Ramesh', phone: '+919876543210' })).toBe('Ramesh');
+    expect(displayName({ name: null, phone: null })).toBe('User');
+    expect(displayName({ name: null, phone: null, deleted: true })).toBe('Deleted account');
   });
 
   it('initials', () => {

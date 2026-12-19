@@ -318,13 +318,15 @@ describe('search filters + sort', () => {
 });
 
 describe('my listings, views, leads, status', () => {
-  it('views (apne view count nahi), leads = is listing se chats', async () => {
+  it('views: ek user din mein ek baar (baar-baar kholo to bhi 1), apna view nahi; leads = chats', async () => {
     const broker = await newBroker();
     const buyer = await upsertUserByPhone(db, uniqueTestPhone());
+    const buyer2 = await upsertUserByPhone(db, uniqueTestPhone());
     const listing = await createListing(db, broker.id, input(uniqueCity()));
 
     await recordListingView(db, listing.id, buyer.id);
     await recordListingView(db, listing.id, buyer.id);
+    await Promise.all([1, 2, 3].map(() => recordListingView(db, listing.id, buyer2.id)));
     await recordListingView(db, listing.id, broker.id);
     await getOrCreateDirectConversation(db, {
       userA: buyer.id,

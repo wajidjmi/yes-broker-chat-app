@@ -1,9 +1,18 @@
 import { tickStatus, type LocalMessage } from '@yes-broker/chat-core';
 import { imagePayload, type ListingPhoto } from '@yes-broker/schemas';
 import * as ImagePicker from 'expo-image-picker';
-import { Stack, useLocalSearchParams } from 'expo-router';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { FlatList, KeyboardAvoidingView, Platform, StyleSheet, Text, View } from 'react-native';
+import {
+  FlatList,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth, useSession } from '@/auth/auth-context';
 import { useChatClient, useChatState } from '@/chat/chat-context';
@@ -48,6 +57,7 @@ export default function ChatScreen() {
   const [viewing, setViewing] = useState<ListingPhoto | null>(null);
   const state = useChatState();
   const insets = useSafeAreaInsets();
+  const router = useRouter();
 
   const conversation = state.conversations.find((c) => c.id === id);
   const messages = state.messages[id];
@@ -117,6 +127,17 @@ export default function ChatScreen() {
                 isTyping={(state.typing[id]?.length ?? 0) > 0}
               />
             ) : null,
+          headerRight: () => (
+            <Pressable
+              onPress={() => router.push(`/report?conversationId=${id}`)}
+              accessibilityRole="button"
+              accessibilityLabel="Report user"
+              hitSlop={10}
+              style={styles.headerButton}
+            >
+              <Ionicons name="flag-outline" size={20} color={colors.headerText} />
+            </Pressable>
+          ),
         }}
       />
       <ConnectionBanner state={state.connection} />
@@ -152,12 +173,19 @@ export default function ChatScreen() {
             {photoError}
           </Text>
         )}
-        <ChatInputBar
-          onSend={(text) => chat.sendText(id, text)}
-          onTyping={(t) => chat.setTyping(id, t)}
-          onAttach={() => void sendPhoto()}
-          attaching={attaching}
-        />
+        {peer?.deleted ? (
+          // WhatsApp jaisa: deleted account ko reply nahi (server bhi mana karta hai)
+          <Text style={styles.closedNote}>
+            This account has been deleted. You can't reply to this chat.
+          </Text>
+        ) : (
+          <ChatInputBar
+            onSend={(text) => chat.sendText(id, text)}
+            onTyping={(t) => chat.setTyping(id, t)}
+            onAttach={() => void sendPhoto()}
+            attaching={attaching}
+          />
+        )}
       </View>
       <PhotoGallery
         photos={viewing ? [viewing] : []}
@@ -171,6 +199,14 @@ export default function ChatScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.chatBackground },
   list: { paddingVertical: 8 },
+  headerButton: { paddingHorizontal: spacing.sm },
+  closedNote: {
+    textAlign: 'center',
+    color: colors.textMuted,
+    fontSize: 14,
+    padding: spacing.lg,
+    backgroundColor: colors.surface,
+  },
   photoError: {
     marginHorizontal: spacing.md,
     marginTop: spacing.xs,

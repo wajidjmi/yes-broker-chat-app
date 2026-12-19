@@ -12,6 +12,11 @@ export const users = pgTable('users', {
   avatarUrl: text('avatar_url'),
   isVerified: boolean('is_verified').notNull().default(false),
   lastSeenAt: timestamp('last_seen_at', { withTimezone: true }),
+  /**
+   * Account delete hua. Row rehti hai (doosre ki chat history mein messages ka sender), par phone / naam
+   * mita diye jaate hain — usi number se dobara login = naya account.
+   */
+  deletedAt: timestamp('deleted_at', { withTimezone: true }),
   ...timestamps,
 });
 

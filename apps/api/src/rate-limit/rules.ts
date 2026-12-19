@@ -77,6 +77,20 @@ export const RULES = {
     key: userOf,
     message: 'Too many changes. Please try again {retry}.',
   }),
+  report: rule({
+    name: 'report:user',
+    limit: 20,
+    windowMs: DAY,
+    key: userOf,
+    message: "You've sent a lot of reports today. Please try again {retry}.",
+  }),
+  deleteAccount: rule({
+    name: 'delete-account:user',
+    limit: 5,
+    windowMs: HOUR,
+    key: userOf,
+    message: 'Too many attempts. Please try again {retry}.',
+  }),
   startChat: rule({
     name: 'chat-start:user',
     limit: 60,

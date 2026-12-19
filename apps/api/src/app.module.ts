@@ -8,10 +8,17 @@ import { HealthController } from './health/health.controller';
 import { ListingsController } from './listings/listings.controller';
 import { MediaModule } from './media/media.module';
 import { RateLimitModule } from './rate-limit/rate-limit';
+import { ReportsController } from './reports/reports.controller';
 import { MeController } from './users/me.controller';
 
 @Module({
   imports: [ConfigModule, DbModule, RateLimitModule, AuthModule, MediaModule, CallsModule],
-  controllers: [HealthController, MeController, ConversationsController, ListingsController],
+  controllers: [
+    HealthController,
+    MeController,
+    ConversationsController,
+    ListingsController,
+    ReportsController,
+  ],
 })
 export class AppModule {}

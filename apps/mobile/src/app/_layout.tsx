@@ -46,6 +46,8 @@ function RootStack() {
           <Stack.Screen name="chat/[id]" options={{ title: '' }} />
           <Stack.Screen name="listing/[id]" options={{ title: 'Property info' }} />
           <Stack.Screen name="edit-profile" options={{ title: 'Edit profile' }} />
+          <Stack.Screen name="report" options={{ title: 'Report' }} />
+          <Stack.Screen name="delete-account" options={{ title: 'Delete account' }} />
         </Stack.Protected>
         <Stack.Protected guard={!signedIn}>
           <Stack.Screen name="login" options={{ headerShown: false }} />

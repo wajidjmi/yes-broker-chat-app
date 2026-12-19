@@ -96,3 +96,24 @@ export type ConversationKind = (typeof CONVERSATION_KINDS)[number];
 
 export const MESSAGE_TYPES = ['text', 'image', 'listing_card', 'location'] as const;
 export type MessageType = (typeof MESSAGE_TYPES)[number];
+
+/** "Report" — listing ke liye aur chat (user) ke liye alag list app mein dikhti hai */
+export const REPORT_REASONS = [
+  'fake',
+  'not_available',
+  'wrong_details',
+  'duplicate',
+  'spam',
+  'abusive',
+  'impersonation',
+  'fraud',
+  'other',
+] as const;
+export type ReportReason = (typeof REPORT_REASONS)[number];
+
+export const REPORT_TARGETS = ['listing', 'user'] as const;
+export type ReportTarget = (typeof REPORT_TARGETS)[number];
+
+/** open = abhi dekha nahi; resolved = action liya; dismissed = galat report */
+export const REPORT_STATUSES = ['open', 'resolved', 'dismissed'] as const;
+export type ReportStatus = (typeof REPORT_STATUSES)[number];
