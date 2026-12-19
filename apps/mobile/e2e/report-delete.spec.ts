@@ -62,8 +62,8 @@ test('account delete: DELETE likhna padta hai → login screen; doosre ki chat m
   await expect(page.getByLabel('Mobile number')).toBeVisible();
 
   // Staying: chat list reload → "Deleted account", input ki jagah note
-  await staying.page.reload();
-  await openTab(staying.page, 'Chats');
+  // Chat list dobara server se (staying abhi chat screen pe hai — wahan tabs nahi)
+  await staying.page.goto('/chats');
   await visible(staying.page, 'Deleted account').click();
   await expect(
     visible(staying.page, "This account has been deleted. You can't reply to this chat."),

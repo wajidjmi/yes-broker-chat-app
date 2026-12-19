@@ -310,6 +310,7 @@ export default function ListingDetailScreen() {
           <Pressable
             onPress={() => router.push(`/report?listingId=${listing.id}`)}
             accessibilityRole="button"
+            accessibilityLabel="Report this listing"
             style={styles.reportRow}
             hitSlop={8}
           >
