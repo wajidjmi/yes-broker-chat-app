@@ -10,6 +10,8 @@ import {
 } from '@yes-broker/schemas';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { DB } from '../db/db.module';
+import { RateLimit } from '../rate-limit/rate-limit';
+import { RULES } from '../rate-limit/rules';
 import { TOKENS } from './auth.guard';
 import { OTP_PROVIDER, type OtpProvider } from './otp.provider';
 
@@ -23,6 +25,7 @@ export class AuthController {
 
   @Post('request')
   @HttpCode(200)
+  @RateLimit(RULES.otpRequestPhone, RULES.otpRequestIp)
   async request(@Body(new ZodValidationPipe(requestOtpSchema)) body: RequestOtp) {
     await this.otp.send(body.phone);
     return { sent: true };
@@ -30,6 +33,7 @@ export class AuthController {
 
   @Post('verify')
   @HttpCode(200)
+  @RateLimit(RULES.otpVerifyPhone, RULES.otpVerifyIp)
   async verify(
     @Body(new ZodValidationPipe(verifyOtpSchema)) body: VerifyOtp,
   ): Promise<AuthResponse> {

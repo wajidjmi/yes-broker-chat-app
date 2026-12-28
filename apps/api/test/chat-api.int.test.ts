@@ -39,6 +39,29 @@ describe('auth', () => {
     expect(second.user.id).toBe(first.user.id);
   });
 
+  it('push token: save (dobara bhi theek), galat token pe 400, logout pe hatta hai', async () => {
+    const { accessToken } = await login();
+    const auth = { Authorization: `Bearer ${accessToken}` };
+    const token = `ExponentPushToken[${Date.now()}abc]`;
+    await http()
+      .put('/v1/me/push-token')
+      .set(auth)
+      .send({ token, platform: 'android' })
+      .expect(204);
+    await http()
+      .put('/v1/me/push-token')
+      .set(auth)
+      .send({ token, platform: 'android' })
+      .expect(204);
+    await http()
+      .put('/v1/me/push-token')
+      .set(auth)
+      .send({ token: 'kachra', platform: 'android' })
+      .expect(400);
+    await http().delete('/v1/me/push-token').set(auth).send({ token }).expect(204);
+    await http().put('/v1/me/push-token').send({ token, platform: 'ios' }).expect(401);
+  });
+
   it('bina token /me pe 401', async () => {
     await http().get('/v1/me').expect(401);
     await http().get('/v1/me').set('Authorization', 'Bearer kachra').expect(401);

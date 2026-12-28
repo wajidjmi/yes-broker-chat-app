@@ -1,11 +1,12 @@
 import { createServer } from 'node:http';
 import path from 'node:path';
 import { createAdapter } from '@socket.io/redis-adapter';
-import { createTokenService } from '@yes-broker/auth';
+import { createTokenService, RedisRateLimiter } from '@yes-broker/auth';
 import { createDb } from '@yes-broker/db';
 import { Redis } from 'ioredis';
 import { loadEnv } from './env';
 import { RedisPresenceStore } from './presence';
+import { ExpoPushSender } from './push';
 import { createChatServer } from './server';
 
 /** Local dev mein repo root ka .env. Production mein env vars platform deta hai (wahi jeette hain). */
@@ -20,7 +21,7 @@ function loadLocalEnvFile() {
 async function main() {
   loadLocalEnvFile();
   const env = loadEnv();
-  const db = createDb(env.DATABASE_URL);
+  const db = createDb(env.DATABASE_URL, { max: env.DATABASE_POOL_MAX });
   const pub = new Redis(env.REDIS_URL);
   const sub = pub.duplicate();
 
@@ -34,6 +35,9 @@ async function main() {
     tokens: createTokenService(env.JWT_SECRET),
     presence: new RedisPresenceStore(pub),
     adapter: createAdapter(pub, sub),
+    rateLimiter: new RedisRateLimiter(pub),
+    corsOrigins: env.CORS_ORIGINS,
+    push: env.PUSH_ENABLED ? new ExpoPushSender({ accessToken: env.EXPO_ACCESS_TOKEN }) : undefined,
   });
 
   http.listen(env.PORT, env.HOST, () => {

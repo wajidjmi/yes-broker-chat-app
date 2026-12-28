@@ -2,7 +2,10 @@
 
 > **Status (2026-12-10):** Phase 0 (foundation) + local chat MVP ready — WhatsApp jaisi 1:1 chat local pe chal rahi hai.
 > Phase 1 ki 5 screens ban gayi (Home, Search, Listing detail, Post, Profile) + chat (2026-12-10).
-> Listing edit, pending messages aur multi-select (Sale + Rent, Shop + Office) ban gaye. Agla: deploy (beta brokers ke liye) + push notifications.
+> Listing edit, pending messages, multi-select, chat mein photo, push notifications (code), map (pin + map view) aur Call (number masking, dev mode) ban gaye (2026-12-11).
+> Rate limiting + security review ke fixes, Privacy Policy + Terms (draft) aur naam ka trademark check (2026-12-11) — risk mila, `docs/legal/README.md`.
+> Account delete, Report (listing + chat) aur views ki dedup (din mein ek user = 1 view) (2026-12-11).
+> Agla: naam ka faisla (lawyer), deploy + development build (push) + call provider.
 >
 > **Ye doc zinda hai:** har feature ke saath section 7 (Roadmap) ke checkbox update hote hain
 > (`[x]` = done, `[~]` = aadha, `[ ]` = baaki). Kya bana aur kaise — `docs/KT.md` (PDF: `docs/KT.pdf`).
@@ -228,6 +231,7 @@ Ek machine se ~50-60k connections hi bante hain, isliye bade test ke liye 3-5 ma
 ### Phase 0: Foundation (Week 1–2)
 
 1. [ ] MVP features final
+   - [~] Naam "Yes Broker": shuruaati trademark check ho gaya (2026-12-11) — **medium-high risk** (yesbroker.in already real estate mein; NoBroker). Lawyer clearance baaki — `docs/legal/README.md`
 2. [x] Screens design (Figma ki jagah design canvas, 2026-12-10): Home B, Search A, Listing B, Post A, Profile C final — https://claude.ai/artifact/KVuExsHxvPRMP8DQrFvLQ7 (chat screens already bane hue)
 3. [x] DB schema — `packages/db` (users, listings + PostGIS, listing_media, conversations, members, messages)
 4. [x] Monorepo + CI + lint + tests setup (2026-12-08)
@@ -237,9 +241,9 @@ Ek machine se ~50-60k connections hi bante hain, isliye bade test ke liye 3-5 ma
 ### Phase 1: Core App (Week 3–6)
 
 1. [~] Phone OTP login + roles (Owner / Broker / Buyer) — login + naam ho gaya (dev OTP 123456); MSG91 + role select baaki
-2. [~] Property post — 5 step wizard (design A), saare main fields, photos upload (local disk), location GPS / city (2026-12-10). Baaki: map pe exact pin, S3 Multi-select: ek listing Sale + Rent (alag price) aur kai property types (2026-12-11).
-3. [x] Home feed (design B) + Search (design A): filters (type, BHK, budget, area, posted by, ready to move), sort, count (2026-12-10). Baaki: map view
-4. [x] Listing detail (design B): photos + gallery, Chat · Map · Share, details (2026-12-10). Baaki: Call (number masking), report
+2. [~] Property post — 5 step wizard (design A), saare main fields, photos upload (local disk), location GPS / city (2026-12-10). Map pe exact pin (2026-12-11). Baaki: S3. Multi-select: ek listing Sale + Rent (alag price) aur kai property types (2026-12-11).
+3. [x] Home feed (design B) + Search (design A): filters (type, BHK, budget, area, posted by, ready to move), sort, count (2026-12-10). Map view (price pins) 2026-12-11
+4. [x] Listing detail (design B): photos + gallery, Chat · Map · Share, details (2026-12-10). Call button + number masking ka poora flow (dev provider, 2026-12-11). Baaki: asli call provider (Exotel / Knowlarity) account, report
 5. [x] Profile (design C): my listings, views/leads, Mark sold/rented, edit profile (2026-12-10). Baaki: subscription
 6. [x] Listing edit: wahi wizard pehle se bhara, photos hatao/jodo, "Make cover" (2026-12-10)
 
@@ -249,14 +253,14 @@ Ek machine se ~50-60k connections hi bante hain, isliye bade test ke liye 3-5 ma
 2. [x] Ticks, online/typing, last seen
 3. [x] Offline outbox + reconnect sync + gap fill; pending messages phone mein (SQLite / web localStorage) — app band karke kholo to bhi jaate hain (2026-12-10)
 4. [~] Chat mein photo bhejna + poori screen pe dekhna (2026-12-11). Baaki: listing card share
-5. [ ] Push notifications (Expo Go mein limited — development build chahiye)
+5. [~] Push notifications — code ready: offline user ko notification, tap = wahi chat, logout pe band (2026-12-11). Baaki: `eas init` + development build (Android Expo Go mein push nahi chalta)
 6. [x] Chat integration tests (2 gateways + Redis) + browser E2E (Playwright)
 
 ### Phase 3: Hardening + Beta (Week 9–11)
 
 1. [ ] Load testing
 2. [ ] Monitoring: Sentry + Grafana/Prometheus + alerts
-3. [ ] Security review, rate limiting
+3. [~] Security review + rate limiting (2026-12-11): OTP / upload / post / chat start / har IP pe limit (Redis, sab servers ki ek ginti), chat mein 120 messages/min, security headers, CORS env, listing chat mein number masking, presence sirf chat walon ko, bahar ke photo links band. Report button, account delete, view dedup bhi ho gaye (2026-12-11). Baaki: refresh token (abhi 30 din ka token), reports dekhne ka admin panel
 4. [ ] **Closed beta: 50 asli brokers**, aur unke feedback se agla scope tay hoga
 
 ### Phase 4: Website + Desktop (Week 11–15)
@@ -281,9 +285,9 @@ Requirement matching, broker CRM, group chat, verified badges, Razorpay subscrip
 
 **Legal:**
 
-- Privacy Policy + Terms (DPDP Act 2023)
-- RERA disclaimer
-- ⚠️ **Trademark check:** "Yes Broker" naam "NoBroker" se milta-julta hai. Launch se pehle lawyer se check karwana hai.
+- [~] Privacy Policy + Terms (DPDP Act 2023 + IT Rules 2021) — app mein draft (2026-12-11). Launch se pehle: company + Grievance Officer details, lawyer review, account delete, consent record — checklist `docs/legal/README.md`
+- [~] RERA: Terms mein poster ki zimmedari likhi hai; project listings pe RERA number + state QR field baaki
+- [~] ⚠️ **Trademark check (2026-12-11, shuruaati):** **medium-high risk** — yesbroker.in naam se real estate business pehle se chal raha hai (Hyderabad), NoBroker ne "NotBroker" pe case jeeta hai, Yes Bank ke Class 36 "YES" marks. Lawyer clearance + IP India search + backup naam — `docs/legal/README.md`
 
 ---
 

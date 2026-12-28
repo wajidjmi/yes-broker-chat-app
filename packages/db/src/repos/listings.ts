@@ -33,6 +33,7 @@ import {
   conversations,
   listingMedia,
   listingOffers,
+  listingViews,
   listings,
   users,
   type Listing,
@@ -174,14 +175,17 @@ function encodeCursor(sort: Sort, row: Listing, shownPrice: number): string {
   return Buffer.from(JSON.stringify({ s: sort, v: value, id: row.id })).toString('base64url');
 }
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 function decodeCursor(cursor: string, sort: Sort): { value: string | number; id: string } | null {
   try {
     const c = JSON.parse(Buffer.from(cursor, 'base64url').toString()) as Record<string, unknown>;
-    if (c.s !== sort || typeof c.id !== 'string') return null;
+    // Kachra cursor = pehla page (DB tak galat uuid / decimal jaata to 500 aata)
+    if (c.s !== sort || typeof c.id !== 'string' || !UUID_RE.test(c.id)) return null;
     if (
       sort === 'newest'
         ? typeof c.v !== 'string' || Number.isNaN(Date.parse(c.v))
-        : typeof c.v !== 'number'
+        : !Number.isSafeInteger(c.v)
     ) {
       return null;
     }
@@ -346,11 +350,22 @@ export async function listListings(db: Database, query: ListListingsQuery): Prom
 }
 
 /** Detail khuli → views +1 (apni listing dekhne pe nahi) */
+/**
+ * Doosre user ne detail kholi → views +1, par ek user ek din (India ka din) mein sirf ek baar.
+ * listing_views ki primary key dedup karti hai; nayi row bani tabhi count badhta hai (ek hi query, race-safe).
+ */
 export async function recordListingView(db: Database, listingId: string, viewerId: string) {
-  await db
-    .update(listings)
-    .set({ viewsCount: sql`${listings.viewsCount} + 1` })
-    .where(and(eq(listings.id, listingId), ne(listings.postedBy, viewerId)));
+  await db.execute(sql`
+    with seen as (
+      insert into ${listingViews} (listing_id, viewer_id, day)
+      select ${listings.id}, ${viewerId}, (now() at time zone 'Asia/Kolkata')::date
+      from ${listings}
+      where ${listings.id} = ${listingId} and ${listings.postedBy} <> ${viewerId}
+      on conflict do nothing
+      returning listing_id
+    )
+    update ${listings} set views_count = views_count + 1
+    where ${listings.id} in (select listing_id from seen)`);
 }
 
 /** Profile C: meri saari listings (removed chhod ke), views + leads (is listing se shuru hui chats) */

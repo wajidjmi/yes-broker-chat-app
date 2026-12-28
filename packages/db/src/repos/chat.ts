@@ -44,7 +44,12 @@ export async function getOrCreateDirectConversation(
   return db.transaction(async (tx) => {
     const [created] = await tx
       .insert(conversations)
-      .values({ kind: 'direct', directKey, listingId: input.listingId ?? null })
+      .values({
+        kind: 'direct',
+        directKey,
+        listingId: input.listingId ?? null,
+        startedByPhone: !input.listingId,
+      })
       .onConflictDoNothing({ target: conversations.directKey })
       .returning();
     const conversation =
@@ -220,6 +225,7 @@ export async function listConversations(
         id: users.id,
         phone: users.phone,
         name: users.name,
+        deletedAt: users.deletedAt,
         lastDeliveredSeq: conversationMembers.lastDeliveredSeq,
         lastReadSeq: conversationMembers.lastReadSeq,
       })
@@ -252,7 +258,14 @@ export async function listConversations(
       unreadCount: Math.max(0, c.lastSeq - myLastReadSeq),
       peers: peerRows
         .filter((p) => p.conversationId === c.id)
-        .map(({ conversationId: _c, ...peer }) => peer),
+        // Listing wali chat mein number kabhi nahi (masking) — sirf number se shuru hui chat mein.
+        // Deleted account: na naam na number, bas "Deleted account"
+        .map(({ conversationId: _c, phone, name, deletedAt, ...peer }) => ({
+          ...peer,
+          name: deletedAt ? null : name,
+          phone: c.startedByPhone && !deletedAt ? phone : null,
+          deleted: deletedAt !== null,
+        })),
     };
   });
 }

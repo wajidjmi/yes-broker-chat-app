@@ -29,6 +29,27 @@
       "when": 1796965654200,
       "tag": "0003_drop_single_type_columns",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796995685633,
+      "tag": "0004_push_tokens",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796996436610,
+      "tag": "0005_call_requests",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797007068942,
+      "tag": "0006_reports_views_account_delete",
+      "breakpoints": true
     }
   ]
 }

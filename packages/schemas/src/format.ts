@@ -140,6 +140,15 @@ export function formatPrice(price: number, listingType: ListingType): string {
   return `₹${formatIndianNumber(price)}`;
 }
 
+/** Map ke pin pe chhota label: "₹1.95 Cr", "₹85 L", rent "₹45k/mo", "₹2.4 L/mo" */
+export function compactPrice(price: number, listingType: ListingType): string {
+  if (!(RENTAL_LISTING_TYPES as readonly string[]).includes(listingType))
+    return formatPrice(price, listingType);
+  if (price >= 1e5) return `₹${trimZeros(Math.round(price / 1e4) / 10)} L/mo`;
+  if (price >= 1e3) return `₹${trimZeros(Math.round(price / 100) / 10)}k/mo`;
+  return `₹${price}/mo`;
+}
+
 /** "1 RK" / "3 BHK" */
 export const bhkLabel = (bhk: number) => (bhk === 0 ? '1 RK' : `${bhk} BHK`);
 

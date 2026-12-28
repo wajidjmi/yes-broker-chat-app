@@ -2,10 +2,14 @@ import { randomUUID } from 'node:crypto';
 import { createServer, type Server as HttpServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { createAdapter } from '@socket.io/redis-adapter';
-import { createTokenService } from '@yes-broker/auth';
+import { createTokenService, type RateLimiter } from '@yes-broker/auth';
 import {
   createDb,
+  deleteAccount,
   getOrCreateDirectConversation,
+  pushTokensFor,
+  savePushToken,
+  updateUserProfile,
   upsertUserByPhone,
   type Database,
   type User,
@@ -16,7 +20,27 @@ import { Redis } from 'ioredis';
 import { io as connectClient, type Socket } from 'socket.io-client';
 import { afterAll, afterEach, beforeAll, describe, expect, inject, it } from 'vitest';
 import { RedisPresenceStore } from '../src/presence';
+import type { PushMessage, PushSender } from '../src/push';
 import { createChatServer, type ChatServer } from '../src/server';
+
+/** Expo ki jagah — bheje gaye notifications yaad rakhta hai; "gone…" token = app uninstall */
+class FakePush implements PushSender {
+  sent: PushMessage[] = [];
+  async send(messages: PushMessage[]) {
+    this.sent.push(...messages);
+    return { invalidTokens: messages.map((m) => m.to).filter((t) => t.includes('gone')) };
+  }
+}
+const push = new FakePush();
+
+/** Jo user is set mein hai uske messages "bahut tez" (limit khatam) */
+const throttled = new Set<string>();
+const rateLimiter: RateLimiter = {
+  hit: async (key) => {
+    const blocked = [...throttled].some((id) => key.endsWith(id));
+    return { allowed: !blocked, count: blocked ? 999 : 1, retryAfterMs: 1000 };
+  },
+};
 
 type Client = Socket<ServerToClientEvents, ClientToServerEvents>;
 
@@ -35,6 +59,8 @@ async function startGateway() {
     tokens,
     presence: new RedisPresenceStore(pub),
     adapter: createAdapter(pub, sub),
+    push,
+    rateLimiter,
     logger: { info: () => {}, error: console.error },
   });
   await new Promise<void>((r) => http.listen(0, '127.0.0.1', r));
@@ -180,6 +206,47 @@ describe('message:send', () => {
   });
 });
 
+describe('push notifications', () => {
+  const waitFor = async (check: () => boolean | Promise<boolean>) => {
+    for (let i = 0; i < 40 && !(await check()); i++) await new Promise((r) => setTimeout(r, 50));
+  };
+
+  it('B offline → B ke phone pe notification (naam + message); B online → nahi', async () => {
+    const { a, b, conv } = await setupChat();
+    await updateUserProfile(db, a.id, { name: 'Ramesh Broker' });
+    const token = `ExponentPushToken[${randomUUID()}]`;
+    await savePushToken(db, b.id, token, 'android');
+    const ca = await connect(0, a.token);
+
+    await ca.emitWithAck('message:send', text(conv.id, 'Rate kya hai?'));
+    await waitFor(() => push.sent.some((m) => m.to === token));
+    expect(push.sent.filter((m) => m.to === token)).toEqual([
+      {
+        to: token,
+        title: 'Ramesh Broker',
+        body: 'Rate kya hai?',
+        data: { conversationId: conv.id },
+      },
+    ]);
+    // Bhejne wale (A) ko apne message ki notification nahi
+    expect(push.sent.some((m) => m.data.conversationId === conv.id && m.to !== token)).toBe(false);
+
+    await connect(1, b.token);
+    await ca.emitWithAck('message:send', text(conv.id, 'Hello?'));
+    await new Promise((r) => setTimeout(r, 300));
+    expect(push.sent.filter((m) => m.to === token)).toHaveLength(1);
+  });
+
+  it('app uninstall (DeviceNotRegistered) wala token DB se hat jaata hai', async () => {
+    const { a, b, conv } = await setupChat();
+    await savePushToken(db, b.id, `ExponentPushToken[gone-${randomUUID()}]`, 'ios');
+    const ca = await connect(0, a.token);
+    await ca.emitWithAck('message:send', text(conv.id));
+    await waitFor(async () => (await pushTokensFor(db, [b.id])).length === 0);
+    expect(await pushTokensFor(db, [b.id])).toEqual([]);
+  });
+});
+
 describe('receipts aur typing', () => {
   it('B padhta hai to A ko blue tick (receipt:update) milta hai', async () => {
     const { a, b, conv } = await setupChat();
@@ -214,13 +281,50 @@ describe('presence', () => {
     const cb = await connect(1, b.token);
     expect(await online).toMatchObject({ userId: b.id, online: true });
 
-    const query = await ca.emitWithAck('presence:query', { userIds: [b.id] });
-    expect(query).toMatchObject({ ok: true, presence: [{ userId: b.id, online: true }] });
+    // Anjaan user (koi chat nahi) ka status nahi milta — sirf apne chat wale
+    const stranger = await newUser();
+    await connect(1, stranger.token);
+    const query = await ca.emitWithAck('presence:query', { userIds: [b.id, stranger.id] });
+    expect(query).toEqual({
+      ok: true,
+      presence: [expect.objectContaining({ userId: b.id, online: true })],
+    });
 
     const offline = next(ca, 'presence');
     cb.disconnect();
     const update = await offline;
     expect(update).toMatchObject({ userId: b.id, online: false });
     expect(update.lastSeenAt).toBeTruthy();
+  });
+});
+
+describe('rate limit', () => {
+  it('bahut tez bhejne pe rate_limited (message save nahi), baaki users pe asar nahi', async () => {
+    const { a, b, conv } = await setupChat();
+    const [ca, cb] = [await connect(0, a.token), await connect(1, b.token)];
+    throttled.add(a.id);
+    try {
+      const ack = await ca.emitWithAck('message:send', text(conv.id));
+      expect(ack).toMatchObject({ ok: false, code: 'rate_limited' });
+      expect(await countEvents(cb, 'message:new')).toBe(0);
+      expect(await cb.emitWithAck('message:send', text(conv.id))).toMatchObject({ ok: true });
+    } finally {
+      throttled.delete(a.id);
+    }
+  });
+});
+
+describe('deleted account', () => {
+  it('delete ke baad purane token se connect nahi; doosra uski chat mein reply nahi kar sakta', async () => {
+    const { a, b, conv } = await setupChat();
+    await deleteAccount(db, b.id);
+
+    await expect(connect(1, b.token)).rejects.toThrow();
+    const ca = await connect(0, a.token);
+    expect(await ca.emitWithAck('message:send', text(conv.id))).toMatchObject({
+      ok: false,
+      code: 'forbidden',
+      message: 'This account has been deleted',
+    });
   });
 });

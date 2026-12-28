@@ -3,7 +3,7 @@
 Real estate leads + WhatsApp jaisi real-time chat — brokers, owners aur buyers ke liye.
 Ek hi code se **Android, iPhone, Website** (aur baad mein Desktop) app.
 
-> **Abhi kya chal raha hai (status):** Local trial. Login (OTP), **property post karna** (5 step, photos ke saath),
+> **Abhi kya chal raha hai (status):** Local trial. Login (OTP, spam se bachne ke liye rate limit), Privacy Policy + Terms (draft), **property post karna** (5 step, photos ke saath),
 > **Home feed** (photo cards, Buy/Rent/Plot/Shop/PG, search, city / "mere paas"), **Listing detail**, **Search**
 > (filters + sort), **Profile / My business** (views, leads, Mark sold) aur listing pe **Chat** —
 > WhatsApp jaisi real-time chat (✓ / ✓✓ / blue ticks, "typing…", online / last seen).
@@ -161,7 +161,7 @@ QR code aayega. Ab teen tareeke:
 3. **Naya browser tab** kholo → http://localhost:8081 → **doosre number** se login (jaise `9123456789`).
    Har tab ek **alag user** hai.
 4. Pehle tab mein neeche beech ka **+** → property post karo (Type → Details → Price → Location → Photos).
-   Location ke liye **Use my location** ya city chuno (browser mein GPS na mile to). Photo: koi bhi JPG/PNG. Aakhir mein **Post listing**.
+   Location ke liye **Use my location** ya city chuno (browser mein GPS na mile to), phir map pe pin khiskao. Photo: koi bhi JPG/PNG. Aakhir mein **Post listing**.
 5. Doosre tab mein Home pe woh listing dikhegi → **Chat** dabao → message bhejo (**Send**).
 6. Pehle tab mein **Chats** tab pe message aa jayega (unread badge), reply karo — ticks ✓ → ✓✓ → **blue**.
 
@@ -203,28 +203,84 @@ Phir "Roz chalana" wale steps.
 
 ## Kya-kya try kar sakte ho (abhi ke features)
 
-| Feature              | Kaise test karein                                                                                                                                                                                                                                                                 |
-| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Real-time message    | Do tab/phone, ek se bhejo — doosre pe turant                                                                                                                                                                                                                                      |
-| Ticks ✓ ✓✓ blue      | Bhejo → doosra user chat kholega to blue                                                                                                                                                                                                                                          |
-| "typing…"            | Ek taraf type karo (bhejo mat) — doosre ke header mein "typing…"                                                                                                                                                                                                                  |
-| Online / last seen   | Ek tab band karo — doosre mein "last seen today at …"                                                                                                                                                                                                                             |
-| Net jaane pe         | Terminal 1 mein `Ctrl+C` → app mein "Connecting…" → message bhejo (🕓) → `pnpm dev` → apne aap chala jaata hai                                                                                                                                                                    |
-| Unread badge         | Chat list pe raho, doosra message bheje — green number dikhega                                                                                                                                                                                                                    |
-| Purani chat          | Page refresh karo — saari chat server se wapas                                                                                                                                                                                                                                    |
-| Property post        | Neeche **+** → 5 step (**Next** / **Back**). Galat bharo (jaise area khaali) → error ("Enter the area"); price daalte hi "= ₹1.85 Cr · ₹11,212 / sqft"                                                                                                                            |
-| Photos               | Photos step → Add → 1–20 photos; pehli = cover. Feed card pe dikhegi                                                                                                                                                                                                              |
-| Home feed            | Buy / Rent / Plot / Shop / PG dabao (dobara dabao = hatao), search box mein area/title, upar location → city / "Mere paas"                                                                                                                                                        |
-| Listing detail       | Kisi bhi card pe tap → photos (tap = full screen), price, Chat · Map · Share, saari details, address                                                                                                                                                                              |
-| Search               | Neeche **Search** → text + **Filters** (Buy/Rent/PG, type, BHK, budget, area, posted by, ready to move, sort) → "N properties found"; chip pe ✕ = filter hatao                                                                                                                    |
-| Profile              | Neeche **Profile** → apni listings (Live / Sold / Rented), har listing ke views + leads, **Mark sold / Mark rented / Make live again**, **Edit** profile (role, company), **Log out**                                                                                             |
-| Listing edit         | Profile mein listing ke neeche **Edit** (ya apni listing ki detail pe **Edit listing**) → wahi 5 step, pehle se bhara → kuch badlo → **Save changes**. Photos pe **Make cover** = woh pehli photo ban jaati hai                                                                   |
-| Sale + Rent ek saath | Post karte waqt pehle step mein kai type chun sakte ho (Sale + Rent, Shop + Office). Price step pe har ek ki alag price (rent pe deposit). Home pe Buy mein sale ki price dikhegi, Rent mein rent ki; card pe "Also for Rent: …". Profile mein "Mark sold" aur "Mark rented" dono |
-| Listing se chat      | Doosre user ki listing pe **Chat** → seedha us broker/owner se chat. Apni listing pe "Aapki listing" dikhta hai                                                                                                                                                                   |
-| Chat mein photo      | Chat kholo → message box ke left mein 🖼 button → photo chuno → bhej di (pehle upload hoti hai, isliye net chahiye). Doosre ki chat list mein "📷 Photo"; photo pe tap = poori screen                                                                                              |
-| Offline message      | Chat kholo → Wi-Fi band karo (ya API/gateway band) → message bhejo (🕓) → app band karke kholo → message abhi bhi 🕓 → net wapas → apne aap chala jaata hai (✓✓)                                                                                                                  |
+| Feature               | Kaise test karein                                                                                                                                                                                                                                                                 |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Real-time message     | Do tab/phone, ek se bhejo — doosre pe turant                                                                                                                                                                                                                                      |
+| Ticks ✓ ✓✓ blue       | Bhejo → doosra user chat kholega to blue                                                                                                                                                                                                                                          |
+| "typing…"             | Ek taraf type karo (bhejo mat) — doosre ke header mein "typing…"                                                                                                                                                                                                                  |
+| Online / last seen    | Ek tab band karo — doosre mein "last seen today at …"                                                                                                                                                                                                                             |
+| Net jaane pe          | Terminal 1 mein `Ctrl+C` → app mein "Connecting…" → message bhejo (🕓) → `pnpm dev` → apne aap chala jaata hai                                                                                                                                                                    |
+| Unread badge          | Chat list pe raho, doosra message bheje — green number dikhega                                                                                                                                                                                                                    |
+| Purani chat           | Page refresh karo — saari chat server se wapas                                                                                                                                                                                                                                    |
+| Property post         | Neeche **+** → 5 step (**Next** / **Back**). Galat bharo (jaise area khaali) → error ("Enter the area"); price daalte hi "= ₹1.85 Cr · ₹11,212 / sqft"                                                                                                                            |
+| Photos                | Photos step → Add → 1–20 photos; pehli = cover. Feed card pe dikhegi                                                                                                                                                                                                              |
+| Home feed             | Buy / Rent / Plot / Shop / PG dabao (dobara dabao = hatao), search box mein area/title, upar location → city / "Mere paas"                                                                                                                                                        |
+| Listing detail        | Kisi bhi card pe tap → photos (tap = full screen), price, Chat · Map · Share, saari details, address                                                                                                                                                                              |
+| Search                | Neeche **Search** → text + **Filters** (Buy/Rent/PG, type, BHK, budget, area, posted by, ready to move, sort) → "N properties found"; chip pe ✕ = filter hatao                                                                                                                    |
+| Profile               | Neeche **Profile** → apni listings (Live / Sold / Rented), har listing ke views + leads, **Mark sold / Mark rented / Make live again**, **Edit** profile (role, company), **Log out**                                                                                             |
+| Listing edit          | Profile mein listing ke neeche **Edit** (ya apni listing ki detail pe **Edit listing**) → wahi 5 step, pehle se bhara → kuch badlo → **Save changes**. Photos pe **Make cover** = woh pehli photo ban jaati hai                                                                   |
+| Sale + Rent ek saath  | Post karte waqt pehle step mein kai type chun sakte ho (Sale + Rent, Shop + Office). Price step pe har ek ki alag price (rent pe deposit). Home pe Buy mein sale ki price dikhegi, Rent mein rent ki; card pe "Also for Rent: …". Profile mein "Mark sold" aur "Mark rented" dono |
+| Listing se chat       | Doosre user ki listing pe **Chat** → seedha us broker/owner se chat. Apni listing pe "Aapki listing" dikhta hai                                                                                                                                                                   |
+| Chat mein photo       | Chat kholo → message box ke left mein 🖼 button → photo chuno → bhej di (pehle upload hoti hai, isliye net chahiye). Doosre ki chat list mein "📷 Photo"; photo pe tap = poori screen                                                                                              |
+| Push notification     | ⚠️ Browser aur **Android Expo Go mein nahi chalta** (Expo ka rule). Chahiye: `eas init` (Expo account) + development build — neeche "Push notifications test karna" dekho. Code ready hai: app band ho to naye message ki notification, tap = wahi chat                           |
+| Map                   | **Home** pe search box ke right mein **Map** → listings ke price pins → pin tap = neeche card → detail. **Post** ke Location step mein GPS / city ke baad map pe pin khiskao (ya map pe tap) = exact jagah. Detail pe Address ke neeche chhota map. Map ke liye internet chahiye  |
+| Rate limit (spam rok) | Login pe ek hi number se 6 baar **Send OTP** → "Too many OTP requests for this number. Please try again in 15 minutes." (localhost pe IP wali limit band hai, number wali chalti hai). Galat OTP 10 baar → sahi OTP bhi 15 min tak nahi chalega                                   |
+| Report                | Doosre ki listing ki detail ke sabse neeche **Report this listing** → reason chuno → **Send report** → "Report sent". Chat mein upar right ka 🚩 = **Report user**. "Something else" pe 10 akshar likhna zaroori                                                                  |
+| Account delete        | Profile ke neeche **Delete account** → `DELETE` likho → **Delete my account** → login screen. Listings + photos + number mit jaate hain; doosre ki chat mein "Deleted account" dikhta hai aur reply band. Usi number se login = naya khaali account                               |
+| Views                 | Ek user ek din mein listing kitni bhi baar khole, view 1 hi ginta hai (Profile mein views). Apne view nahi gine jaate                                                                                                                                                             |
+| Privacy / Terms       | Login screen pe neeche "By continuing, you agree to our **Terms of Service** and **Privacy Policy**" → tap = poora page. Profile ke neeche bhi dono links                                                                                                                         |
+| Call (number masking) | Doosre ki listing ki detail pe **Call** → abhi dev mode: koi asli call nahi, message aata hai ki live app mein hum aapko call karke owner se jodenge (dono ke number chhupe). Ek ghante mein 10 se zyada nahi                                                                     |
+| Offline message       | Chat kholo → Wi-Fi band karo (ya API/gateway band) → message bhejo (🕓) → app band karke kholo → message abhi bhi 🕓 → net wapas → apne aap chala jaata hai (✓✓)                                                                                                                  |
 
 ---
+
+### Push notifications test karna (ek baar ka setup)
+
+Push ke liye asli phone + **development build** chahiye (Expo Go Android mein push band hai, web pe hota hi nahi).
+
+```bash
+npm i -g eas-cli && eas login          # Expo account (free)
+cd apps/mobile && eas init             # app.json mein EAS project ID aa jaata hai
+eas build --profile development --platform android   # APK banta hai, phone pe install karo
+```
+
+Android ke liye Firebase (FCM V1) key Expo dashboard mein daalni hoti hai; iPhone ke liye Apple Developer account ($99/saal).
+Phir: phone pe login → app band karo → doosre user se message bhejo → notification → tap = wahi chat.
+Push band karna ho (jaise offline kaam): `.env` mein `PUSH_ENABLED=false`.
+
+### Database Supabase pe (optional — Docker ki jagah)
+
+Haan, local Docker Postgres ki jagah **Supabase** ka free Postgres chal jaata hai: `pnpm dev`, `pnpm db:migrate`,
+`pnpm db:seed` aur browser E2E ke liye. Code mein kuch nahi badalna, sirf `.env`.
+
+1. supabase.com pe project banao, region **Mumbai (ap-south-1)** chuno, kyunki paas hai to tez chalega.
+2. PostGIS: kuch nahi karna. Pehli migration khud `CREATE EXTENSION postgis` chalati hai.
+   Error aaye to Dashboard → Database → Extensions → **postgis** on karo.
+3. Dashboard → **Connect** → **Session pooler** wala URL copy karo (port **5432**).
+   Direct connection mat lo, woh sirf IPv6 pe chalta hai. Transaction pooler (6543) bhi mat lo,
+   kyunki chat ke transactions aur migrations ke liye session mode chahiye.
+4. `.env` mein:
+
+   ```bash
+   DATABASE_URL=postgresql://postgres.<project-ref>:<password>@aws-0-ap-south-1.pooler.supabase.com:5432/postgres?sslmode=no-verify
+   DATABASE_POOL_MAX=5        # free plan ke kam connections: API 5 + chat 5
+   ```
+
+   Password mein `@ # /` jaise characters hon to unhe URL-encode karo (`@` → `%40`).
+   `sslmode=no-verify` = connection encrypted hai, par certificate check nahi hota. Trial ke liye theek hai.
+   Production mein Supabase ka CA certificate download karke `?sslrootcert=/path/prod-ca-2021.crt&sslmode=verify-full` lagao.
+
+5. `pnpm db:migrate && pnpm db:seed`, phir `pnpm dev`.
+
+Dhyan rakhne wali baatein:
+
+- **Redis Supabase mein nahi hai.** Chat server ke liye Redis chahiye: `pnpm db:up` (sirf Redis bhi chalega), ya
+  Upstash ka free Redis (`REDIS_URL=rediss://…`).
+- `pnpm test:integration` **Supabase use nahi karta.** Woh har baar Docker mein naya, khaali DB banata hai, taaki
+  tests ek doosre ka data na bigaadein. Isliye integration tests ke liye Docker chahiye hi.
+- Photos abhi bhi aapke computer pe (`apps/api/uploads`) rehti hain, Supabase pe nahi.
+- Ek Supabase DB pe do developer `pnpm db:migrate` alag-alag branches se na chalayein, warna schema aage-peeche ho jayega.
+  Har developer apna project banaye.
 
 ## Tests chalana
 
@@ -244,25 +300,30 @@ Phir "Roz chalana" wale steps.
 
 ## Dikkat aaye to (Troubleshooting)
 
-| Problem                                                                   | Hal                                                                                                                                             |
-| ------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm: command not found`                                                 | `corepack enable` chalao (Step 4). Phir bhi na mile to terminal band karke naya kholo.                                                          |
-| `node -v` 24 nahi hai                                                     | `nvm install && nvm use`                                                                                                                        |
-| `Cannot connect to the Docker daemon`                                     | Docker Desktop app open karo, whale icon "running" hone tak ruko, phir `pnpm db:up`                                                             |
-| `no matching manifest for linux/arm64`                                    | Docker Desktop updated rakho + Rosetta setting on (Step 1 note)                                                                                 |
-| `port is already allocated` / `EADDRINUSE` (5432, 6379, 4000, 4001, 8081) | Wo port koi aur use kar raha hai. Dekho: `lsof -i :4000` (port badal ke). Purana terminal band karo ya `kill <PID>`                             |
-| `Port 5432` busy — computer pe pehle se Postgres chal raha hai            | Us Postgres ko band karo (`brew services stop postgresql`) ya docker-compose.yml mein port badlo                                                |
-| `Invalid environment variables` (API/gateway start nahi hua)              | `.env` file nahi hai → `cp .env.example .env`                                                                                                   |
-| `relation "users" does not exist`                                         | `pnpm db:migrate` chalao                                                                                                                        |
-| App: "Server se connect nahi ho paaya"                                    | Terminal 1 (`pnpm dev`) chal raha hai? Browser mein http://localhost:4000/health → `{"status":"ok"}` aana chahiye                               |
-| Phone pe app khuli par login/chat nahi chalti                             | Phone aur Mac same Wi-Fi pe? Mac firewall popup pe "Allow" kiya? Office/public Wi-Fi kabhi devices ko block karta hai — mobile hotspot try karo |
-| Phone pe QR scan pe kuch nahi hota                                        | Expo Go app updated hai? Terminal 2 mein "Using Expo Go" likha ho (nahi to `s` dabao)                                                           |
-| Phone pe listing ki photo nahi dikhti                                     | Photo API se aati hai (`http://<Mac ka IP>:4000/uploads/…`). Phone aur Mac same Wi-Fi pe? Mac firewall pe "Allow"?                              |
-| "Location ki permission nahi mili"                                        | Phone settings → Expo Go → Location allow karo, ya location step pe city chuno                                                                  |
-| Photo upload pe "Sirf JPG, PNG ya WEBP"                                   | HEIC / GIF nahi chalti — phone camera settings mein "Most compatible" (JPG) karo ya doosri photo chuno                                          |
-| "Connecting…" banner hatta nahi                                           | Chat server (4001) band hai — Terminal 1 dekho                                                                                                  |
-| Code badla par app mein purana dikh raha hai                              | `pnpm build` phir Terminal 2 mein `Ctrl+C` → `pnpm mobile`                                                                                      |
-| Database bilkul saaf (reset) karna hai                                    | `docker compose down -v` (⚠️ saara local data delete) → `pnpm db:up` → `pnpm db:migrate`                                                        |
+| Problem                                                                   | Hal                                                                                                                                                                                                                                                         |
+| ------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm: command not found`                                                 | `corepack enable` chalao (Step 4). Phir bhi na mile to terminal band karke naya kholo.                                                                                                                                                                      |
+| `node -v` 24 nahi hai                                                     | `nvm install && nvm use`                                                                                                                                                                                                                                    |
+| `Cannot connect to the Docker daemon`                                     | Docker Desktop app open karo, whale icon "running" hone tak ruko, phir `pnpm db:up`                                                                                                                                                                         |
+| `no matching manifest for linux/arm64`                                    | Docker Desktop updated rakho + Rosetta setting on (Step 1 note)                                                                                                                                                                                             |
+| `port is already allocated` / `EADDRINUSE` (5432, 6379, 4000, 4001, 8081) | Wo port koi aur use kar raha hai. Dekho: `lsof -i :4000` (port badal ke). Purana terminal band karo ya `kill <PID>`                                                                                                                                         |
+| `Port 5432` busy — computer pe pehle se Postgres chal raha hai            | Us Postgres ko band karo (`brew services stop postgresql`) ya docker-compose.yml mein port badlo                                                                                                                                                            |
+| `Invalid environment variables` (API/gateway start nahi hua)              | `.env` file nahi hai → `cp .env.example .env`                                                                                                                                                                                                               |
+| `relation "users" does not exist`                                         | `pnpm db:migrate` chalao                                                                                                                                                                                                                                    |
+| App: "Server se connect nahi ho paaya"                                    | Terminal 1 (`pnpm dev`) chal raha hai? Browser mein http://localhost:4000/health → `{"status":"ok"}` aana chahiye                                                                                                                                           |
+| Phone pe app khuli par login/chat nahi chalti                             | Phone aur Mac same Wi-Fi pe? Mac firewall popup pe "Allow" kiya? Office/public Wi-Fi kabhi devices ko block karta hai — mobile hotspot try karo                                                                                                             |
+| Phone pe QR scan pe kuch nahi hota                                        | Expo Go app updated hai? Terminal 2 mein "Using Expo Go" likha ho (nahi to `s` dabao)                                                                                                                                                                       |
+| Phone pe listing ki photo nahi dikhti                                     | Photo API se aati hai (`http://<Mac ka IP>:4000/uploads/…`). Phone aur Mac same Wi-Fi pe? Mac firewall pe "Allow"?                                                                                                                                          |
+| "Location ki permission nahi mili"                                        | Phone settings → Expo Go → Location allow karo, ya location step pe city chuno                                                                                                                                                                              |
+| Photo upload pe "Sirf JPG, PNG ya WEBP"                                   | HEIC / GIF nahi chalti — phone camera settings mein "Most compatible" (JPG) karo ya doosri photo chuno                                                                                                                                                      |
+| "Too many OTP requests" / "Too many attempts"                             | Rate limit (spam se bachav), message mein likha hai kitni der baad. Local pe jaldi reset karna ho: `docker compose exec redis redis-cli --scan --pattern 'rl:*'` se keys dekho, phir `docker compose exec redis redis-cli del <key>`                        |
+| Supabase: `self-signed certificate in certificate chain`                  | URL ke end mein `?sslmode=no-verify` lagao (upar "Database Supabase pe" dekho)                                                                                                                                                                              |
+| Supabase: `Max client connections reached` / `ENOTFOUND db.…supabase.co`  | `.env` mein `DATABASE_POOL_MAX=5` rakho. ENOTFOUND aaye to Direct ki jagah **Session pooler** wala URL lo                                                                                                                                                   |
+| Notification nahi aati                                                    | Browser / Android Expo Go mein push nahi chalta — development build chahiye (upar "Push notifications test karna"). Phone settings → Yes Broker → Notifications on? App khuli ho (chat server se judi) to notification nahi aati — message seedha chat mein |
+| Map khaali / grey dikhta hai                                              | Map ke tiles internet se aate hain (OpenStreetMap) — net check karo. Office network `tile.openstreetmap.org` ya `cdnjs.cloudflare.com` block karta ho to mobile hotspot try karo                                                                            |
+| "Connecting…" banner hatta nahi                                           | Chat server (4001) band hai — Terminal 1 dekho                                                                                                                                                                                                              |
+| Code badla par app mein purana dikh raha hai                              | `pnpm build` phir Terminal 2 mein `Ctrl+C` → `pnpm mobile`                                                                                                                                                                                                  |
+| Database bilkul saaf (reset) karna hai                                    | `docker compose down -v` (⚠️ saara local data delete) → `pnpm db:up` → `pnpm db:migrate`                                                                                                                                                                    |
 
 ---
 

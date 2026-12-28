@@ -24,6 +24,7 @@ import { useChatClient } from '@/chat/chat-context';
 import { Avatar } from '@/components/avatar';
 import { PrimaryButton } from '@/components/form';
 import { PhotoGallery } from '@/components/photo-gallery';
+import { MapView } from '@/components/map/map-view';
 import { detailRows, mapsUrl } from '@/lib/listing-details';
 import { resolveMediaUrl } from '@/lib/media';
 import { canShare, shareListing } from '@/lib/share';
@@ -121,6 +122,7 @@ export default function ListingDetailScreen() {
   const [gallery, setGallery] = useState<number | null>(null);
   const [startingChat, setStartingChat] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [calling, setCalling] = useState(false);
 
   const load = () => {
     setError(null);
@@ -182,6 +184,19 @@ export default function ListingDetailScreen() {
     }
   };
 
+  // Masked call: number app tak kabhi nahi aata — server provider se dono ko jodta hai
+  const call = async () => {
+    setCalling(true);
+    setNotice(null);
+    try {
+      setNotice((await api.callListing(listing.id)).message);
+    } catch (e) {
+      setNotice(e instanceof ApiError ? e.message : "Couldn't place the call. Please try again.");
+    } finally {
+      setCalling(false);
+    }
+  };
+
   return (
     <>
       <ScrollView
@@ -208,6 +223,9 @@ export default function ListingDetailScreen() {
                 onPress={() => void startChat()}
                 busy={startingChat}
               />
+            )}
+            {!mine && (
+              <Action icon="call-outline" label="Call" onPress={() => void call()} busy={calling} />
             )}
             <Action
               icon="location-outline"
@@ -253,6 +271,19 @@ export default function ListingDetailScreen() {
             style={styles.body}
           >{`${listing.locality}, ${listing.city} ${listing.pincode}`}</Text>
           {listing.landmark && <Text style={styles.muted}>{`Near ${listing.landmark}`}</Text>}
+          <MapView
+            key={listing.id}
+            config={{ center: listing.location, zoom: 15, interactive: false }}
+            style={styles.map}
+            accessibilityLabel={`Map showing the property in ${listing.locality}`}
+          />
+          <Pressable
+            onPress={() => void Linking.openURL(mapsUrl(listing))}
+            accessibilityRole="button"
+            hitSlop={8}
+          >
+            <Text style={styles.editLink}>Open in Google Maps</Text>
+          </Pressable>
         </Block>
 
         {listing.description && (
@@ -275,6 +306,18 @@ export default function ListingDetailScreen() {
             </View>
           </View>
         </Block>
+        {!mine && (
+          <Pressable
+            onPress={() => router.push(`/report?listingId=${listing.id}`)}
+            accessibilityRole="button"
+            accessibilityLabel="Report this listing"
+            style={styles.reportRow}
+            hitSlop={8}
+          >
+            <Ionicons name="flag-outline" size={18} color={colors.danger} />
+            <Text style={styles.reportText}>Report this listing</Text>
+          </Pressable>
+        )}
       </ScrollView>
       <PhotoGallery photos={listing.photos} startIndex={gallery} onClose={() => setGallery(null)} />
     </>
@@ -283,6 +326,7 @@ export default function ListingDetailScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.inputBackground },
+  map: { height: 180, borderRadius: 12, marginTop: spacing.sm },
   center: {
     flex: 1,
     alignItems: 'center',
@@ -344,6 +388,15 @@ const styles = StyleSheet.create({
   mineRow: { flexDirection: 'row', justifyContent: 'center', gap: 8 },
   mineNote: { fontSize: 13, color: colors.textMuted },
   editLink: { fontSize: 13, color: colors.primary, fontWeight: '700' },
+  reportRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    backgroundColor: colors.surface,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: 14,
+  },
+  reportText: { fontSize: 15, color: colors.danger, fontWeight: '600' },
   notice: {
     backgroundColor: colors.banner,
     borderRadius: 10,

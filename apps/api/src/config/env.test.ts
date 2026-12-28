@@ -11,7 +11,10 @@ describe('loadEnv', () => {
       HOST: '0.0.0.0',
       PORT: 5000,
       OTP_PROVIDER: 'dev',
+      CALL_PROVIDER: 'dev',
       UPLOAD_DIR: 'uploads',
+      DATABASE_POOL_MAX: 10,
+      TRUST_PROXY: 0,
     });
   });
 
@@ -23,7 +26,24 @@ describe('loadEnv', () => {
     expect(() => loadEnv({ ...base, JWT_SECRET: 'short' })).toThrow(/JWT_SECRET/);
   });
 
-  it('production mein dev OTP allowed nahi', () => {
+  it('production mein dev OTP / dev calls allowed nahi', () => {
     expect(() => loadEnv({ ...base, NODE_ENV: 'production' })).toThrow(/OTP_PROVIDER/);
+    expect(() => loadEnv({ ...base, NODE_ENV: 'production' })).toThrow(/CALL_PROVIDER/);
+  });
+
+  it('production mein Redis, CORS domains aur asli JWT secret zaroori', () => {
+    const prod = { ...base, NODE_ENV: 'production' };
+    expect(() => loadEnv(prod)).toThrow(/REDIS_URL/);
+    expect(() => loadEnv(prod)).toThrow(/CORS_ORIGINS/);
+    expect(() =>
+      loadEnv({ ...prod, JWT_SECRET: 'local-dev-secret-change-me-0123456789abcdef' }),
+    ).toThrow(/real JWT_SECRET/);
+  });
+
+  it('CORS_ORIGINS comma se list banti hai', () => {
+    expect(loadEnv({ ...base, CORS_ORIGINS: 'https://a.in, https://b.in,' }).CORS_ORIGINS).toEqual([
+      'https://a.in',
+      'https://b.in',
+    ]);
   });
 });

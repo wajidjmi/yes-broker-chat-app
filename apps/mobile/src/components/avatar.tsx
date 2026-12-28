@@ -1,4 +1,3 @@
-import type { PublicUser } from '@yes-broker/schemas';
 import { StyleSheet, Text, View } from 'react-native';
 import { initials } from '@/lib/format';
 import { colors, radius } from '@/theme';
@@ -12,7 +11,7 @@ export function Avatar({
   user,
   size = 48,
 }: {
-  user: Pick<PublicUser, 'id' | 'name' | 'phone'>;
+  user: { id: string; name: string | null; phone: string | null };
   size?: number;
 }) {
   return (

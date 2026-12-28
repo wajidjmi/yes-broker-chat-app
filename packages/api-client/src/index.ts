@@ -1,14 +1,18 @@
 import type {
   AuthResponse,
+  CallResponse,
   ChatMessage,
   ConversationSummary,
   createListingSchema,
+  createReportSchema,
   ListingDetail,
   ListingsPage,
   ListListingsQuery,
   ListMessagesQuery,
   MyListing,
   MyProfile,
+  PushTokenInput,
+  ReportResponse,
   UpdateListingStatus,
   startConversationSchema,
   updateProfileSchema,
@@ -87,12 +91,21 @@ export function createApiClient({ baseUrl, getToken, fetch: fetchFn = fetch }: A
     startConversation: (input: z.input<typeof startConversationSchema>) =>
       request<ConversationSummary>('POST', '/v1/conversations', input),
     myListings: () => request<MyListing[]>('GET', '/v1/me/listings'),
+    savePushToken: (input: PushTokenInput) => request<void>('PUT', '/v1/me/push-token', input),
+    deletePushToken: (token: string) => request<void>('DELETE', '/v1/me/push-token', { token }),
+    /** Account hamesha ke liye delete — iske baad token bekaar (401) */
+    deleteAccount: () => request<void>('DELETE', '/v1/me'),
+    /** Listing ya chat ke doosre member ki report */
+    report: (input: z.input<typeof createReportSchema>) =>
+      request<ReportResponse>('POST', '/v1/reports', input),
     updateListingStatus: (id: string, status: UpdateListingStatus['status']) =>
       request<ListingDetail>('PATCH', `/v1/listings/${id}/status`, { status }),
 
     listListings: (query: Partial<ListListingsQuery> = {}) =>
       request<ListingsPage>('GET', '/v1/listings', undefined, query),
     getListing: (id: string) => request<ListingDetail>('GET', `/v1/listings/${id}`),
+    /** Masked call — number nahi milta, server provider se jodta hai */
+    callListing: (id: string) => request<CallResponse>('POST', `/v1/listings/${id}/call`),
     createListing: (input: z.input<typeof createListingSchema>) =>
       request<ListingDetail>('POST', '/v1/listings', input),
     /** Apni listing edit — poora form (create jaisa) */
