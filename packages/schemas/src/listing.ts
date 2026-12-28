@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { latLngSchema, pincodeSchema } from './common';
+import { latLngSchema, mediaUrlSchema, pincodeSchema } from './common';
 import {
   AREA_KINDS,
   AREA_UNITS,
@@ -53,10 +53,7 @@ export const listingLocationSchema = latLngSchema.and(
 
 /** Apne server pe upload hui photo (`/uploads/…`) ya kisi CDN ka https link */
 export const listingPhotoSchema = z.object({
-  url: z
-    .string()
-    .max(500)
-    .refine((u) => /^\/uploads\/[\w.-]+$/.test(u) || /^https:\/\//.test(u), 'Invalid photo URL'),
+  url: mediaUrlSchema,
   width: z.int().positive().optional(),
   height: z.int().positive().optional(),
 });

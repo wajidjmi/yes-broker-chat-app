@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { MESSAGE_TYPES } from './enums';
+import { imagePayload, messagePreview } from './chat';
 import { sendMessageSchema } from './message';
 
 const base = () => ({ clientMsgId: randomUUID(), conversationId: randomUUID() });
@@ -32,14 +33,14 @@ describe('sendMessageSchema', () => {
     expect(r.success).toBe(false);
   });
 
-  it('image sirf https URL se', () => {
+  it('image sirf apne server (/uploads/…) ya https URL se', () => {
     const img = { ...base(), type: 'image', width: 800, height: 600 };
-    expect(sendMessageSchema.safeParse({ ...img, mediaUrl: 'https://cdn.x/a.jpg' }).success).toBe(
-      true,
-    );
-    expect(sendMessageSchema.safeParse({ ...img, mediaUrl: 'http://cdn.x/a.jpg' }).success).toBe(
-      false,
-    );
+    const ok = (mediaUrl: string) => sendMessageSchema.safeParse({ ...img, mediaUrl }).success;
+    expect(ok('https://cdn.x/a.jpg')).toBe(true);
+    expect(ok('/uploads/3f2a.jpg')).toBe(true);
+    expect(ok('http://cdn.x/a.jpg')).toBe(false);
+    expect(ok('/uploads/../.env')).toBe(false);
+    expect(ok('javascript:alert(1)')).toBe(false);
   });
 
   it('listing card aur location accept karta hai', () => {
@@ -54,5 +55,20 @@ describe('sendMessageSchema', () => {
         location: { lat: 28.44, lng: 77.06 },
       }).success,
     ).toBe(true);
+  });
+});
+
+describe('imagePayload / messagePreview', () => {
+  it('photo: payload padhta hai, adhoora ho to null', () => {
+    const payload = { mediaUrl: '/uploads/a.jpg', width: 800, height: 600 };
+    expect(imagePayload({ type: 'image', payload })).toEqual(payload);
+    expect(imagePayload({ type: 'image', payload: { mediaUrl: '/uploads/a.jpg' } })).toBeNull();
+    expect(imagePayload({ type: 'text', payload })).toBeNull();
+  });
+
+  it('chat list ki line: text, photo (caption ke saath ya bina)', () => {
+    expect(messagePreview({ type: 'text', body: 'Hello' })).toBe('Hello');
+    expect(messagePreview({ type: 'image', body: null })).toBe('📷 Photo');
+    expect(messagePreview({ type: 'image', body: 'Lobby' })).toBe('📷 Lobby');
   });
 });

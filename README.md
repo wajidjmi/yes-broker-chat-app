@@ -221,6 +221,7 @@ Phir "Roz chalana" wale steps.
 | Listing edit         | Profile mein listing ke neeche **Edit** (ya apni listing ki detail pe **Edit listing**) → wahi 5 step, pehle se bhara → kuch badlo → **Save changes**. Photos pe **Make cover** = woh pehli photo ban jaati hai                                                                   |
 | Sale + Rent ek saath | Post karte waqt pehle step mein kai type chun sakte ho (Sale + Rent, Shop + Office). Price step pe har ek ki alag price (rent pe deposit). Home pe Buy mein sale ki price dikhegi, Rent mein rent ki; card pe "Also for Rent: …". Profile mein "Mark sold" aur "Mark rented" dono |
 | Listing se chat      | Doosre user ki listing pe **Chat** → seedha us broker/owner se chat. Apni listing pe "Aapki listing" dikhta hai                                                                                                                                                                   |
+| Chat mein photo      | Chat kholo → message box ke left mein 🖼 button → photo chuno → bhej di (pehle upload hoti hai, isliye net chahiye). Doosre ki chat list mein "📷 Photo"; photo pe tap = poori screen                                                                                              |
 | Offline message      | Chat kholo → Wi-Fi band karo (ya API/gateway band) → message bhejo (🕓) → app band karke kholo → message abhi bhi 🕓 → net wapas → apne aap chala jaata hai (✓✓)                                                                                                                  |
 
 ---
