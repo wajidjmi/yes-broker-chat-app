@@ -161,7 +161,7 @@ QR code aayega. Ab teen tareeke:
 3. **Naya browser tab** kholo → http://localhost:8081 → **doosre number** se login (jaise `9123456789`).
    Har tab ek **alag user** hai.
 4. Pehle tab mein neeche beech ka **+** → property post karo (Type → Details → Price → Location → Photos).
-   Location ke liye **Use my location** ya city chuno (browser mein GPS na mile to). Photo: koi bhi JPG/PNG. Aakhir mein **Post listing**.
+   Location ke liye **Use my location** ya city chuno (browser mein GPS na mile to), phir map pe pin khiskao. Photo: koi bhi JPG/PNG. Aakhir mein **Post listing**.
 5. Doosre tab mein Home pe woh listing dikhegi → **Chat** dabao → message bhejo (**Send**).
 6. Pehle tab mein **Chats** tab pe message aa jayega (unread badge), reply karo — ticks ✓ → ✓✓ → **blue**.
 
@@ -223,6 +223,7 @@ Phir "Roz chalana" wale steps.
 | Listing se chat      | Doosre user ki listing pe **Chat** → seedha us broker/owner se chat. Apni listing pe "Aapki listing" dikhta hai                                                                                                                                                                   |
 | Chat mein photo      | Chat kholo → message box ke left mein 🖼 button → photo chuno → bhej di (pehle upload hoti hai, isliye net chahiye). Doosre ki chat list mein "📷 Photo"; photo pe tap = poori screen                                                                                              |
 | Push notification    | ⚠️ Browser aur **Android Expo Go mein nahi chalta** (Expo ka rule). Chahiye: `eas init` (Expo account) + development build — neeche "Push notifications test karna" dekho. Code ready hai: app band ho to naye message ki notification, tap = wahi chat                           |
+| Map                  | **Home** pe search box ke right mein **Map** → listings ke price pins → pin tap = neeche card → detail. **Post** ke Location step mein GPS / city ke baad map pe pin khiskao (ya map pe tap) = exact jagah. Detail pe Address ke neeche chhota map. Map ke liye internet chahiye  |
 | Offline message      | Chat kholo → Wi-Fi band karo (ya API/gateway band) → message bhejo (🕓) → app band karke kholo → message abhi bhi 🕓 → net wapas → apne aap chala jaata hai (✓✓)                                                                                                                  |
 
 ---
@@ -276,6 +277,7 @@ Push band karna ho (jaise offline kaam): `.env` mein `PUSH_ENABLED=false`.
 | "Location ki permission nahi mili"                                        | Phone settings → Expo Go → Location allow karo, ya location step pe city chuno                                                                                                                                                                              |
 | Photo upload pe "Sirf JPG, PNG ya WEBP"                                   | HEIC / GIF nahi chalti — phone camera settings mein "Most compatible" (JPG) karo ya doosri photo chuno                                                                                                                                                      |
 | Notification nahi aati                                                    | Browser / Android Expo Go mein push nahi chalta — development build chahiye (upar "Push notifications test karna"). Phone settings → Yes Broker → Notifications on? App khuli ho (chat server se judi) to notification nahi aati — message seedha chat mein |
+| Map khaali / grey dikhta hai                                              | Map ke tiles internet se aate hain (OpenStreetMap) — net check karo. Office network `tile.openstreetmap.org` ya `cdnjs.cloudflare.com` block karta ho to mobile hotspot try karo                                                                            |
 | "Connecting…" banner hatta nahi                                           | Chat server (4001) band hai — Terminal 1 dekho                                                                                                                                                                                                              |
 | Code badla par app mein purana dikh raha hai                              | `pnpm build` phir Terminal 2 mein `Ctrl+C` → `pnpm mobile`                                                                                                                                                                                                  |
 | Database bilkul saaf (reset) karna hai                                    | `docker compose down -v` (⚠️ saara local data delete) → `pnpm db:up` → `pnpm db:migrate`                                                                                                                                                                    |

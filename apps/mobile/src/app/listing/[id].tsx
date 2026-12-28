@@ -24,6 +24,7 @@ import { useChatClient } from '@/chat/chat-context';
 import { Avatar } from '@/components/avatar';
 import { PrimaryButton } from '@/components/form';
 import { PhotoGallery } from '@/components/photo-gallery';
+import { MapView } from '@/components/map/map-view';
 import { detailRows, mapsUrl } from '@/lib/listing-details';
 import { resolveMediaUrl } from '@/lib/media';
 import { canShare, shareListing } from '@/lib/share';
@@ -253,6 +254,19 @@ export default function ListingDetailScreen() {
             style={styles.body}
           >{`${listing.locality}, ${listing.city} ${listing.pincode}`}</Text>
           {listing.landmark && <Text style={styles.muted}>{`Near ${listing.landmark}`}</Text>}
+          <MapView
+            key={listing.id}
+            config={{ center: listing.location, zoom: 15, interactive: false }}
+            style={styles.map}
+            accessibilityLabel={`Map showing the property in ${listing.locality}`}
+          />
+          <Pressable
+            onPress={() => void Linking.openURL(mapsUrl(listing))}
+            accessibilityRole="button"
+            hitSlop={8}
+          >
+            <Text style={styles.editLink}>Open in Google Maps</Text>
+          </Pressable>
         </Block>
 
         {listing.description && (
@@ -283,6 +297,7 @@ export default function ListingDetailScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.inputBackground },
+  map: { height: 180, borderRadius: 12, marginTop: spacing.sm },
   center: {
     flex: 1,
     alignItems: 'center',

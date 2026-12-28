@@ -237,8 +237,8 @@ Ek machine se ~50-60k connections hi bante hain, isliye bade test ke liye 3-5 ma
 ### Phase 1: Core App (Week 3–6)
 
 1. [~] Phone OTP login + roles (Owner / Broker / Buyer) — login + naam ho gaya (dev OTP 123456); MSG91 + role select baaki
-2. [~] Property post — 5 step wizard (design A), saare main fields, photos upload (local disk), location GPS / city (2026-12-10). Baaki: map pe exact pin, S3 Multi-select: ek listing Sale + Rent (alag price) aur kai property types (2026-12-11).
-3. [x] Home feed (design B) + Search (design A): filters (type, BHK, budget, area, posted by, ready to move), sort, count (2026-12-10). Baaki: map view
+2. [~] Property post — 5 step wizard (design A), saare main fields, photos upload (local disk), location GPS / city (2026-12-10). Map pe exact pin (2026-12-11). Baaki: S3. Multi-select: ek listing Sale + Rent (alag price) aur kai property types (2026-12-11).
+3. [x] Home feed (design B) + Search (design A): filters (type, BHK, budget, area, posted by, ready to move), sort, count (2026-12-10). Map view (price pins) 2026-12-11
 4. [x] Listing detail (design B): photos + gallery, Chat · Map · Share, details (2026-12-10). Baaki: Call (number masking), report
 5. [x] Profile (design C): my listings, views/leads, Mark sold/rented, edit profile (2026-12-10). Baaki: subscription
 6. [x] Listing edit: wahi wizard pehle se bhara, photos hatao/jodo, "Make cover" (2026-12-10)

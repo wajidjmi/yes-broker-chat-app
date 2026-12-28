@@ -39,6 +39,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '@/auth/auth-context';
 import { ChoiceChips, MultiChoiceChips, type Choice } from '@/components/choice-chips';
+import { MapView } from '@/components/map/map-view';
 import {
   FieldError,
   PrimaryButton,
@@ -337,6 +338,8 @@ function PriceStep(props: StepProps) {
 function LocationStep({ draft, set, errors }: StepProps) {
   const [locating, setLocating] = useState(false);
   const [note, setNote] = useState<string | null>(null);
+  // Bahar se location badle (GPS / city) to map naye center pe dobara banta hai; pin khiskane pe nahi
+  const [mapKey, setMapKey] = useState(0);
   const cityChoices: Choice<string>[] = CITY_PRESETS.slice(0, 8).map((c) => ({
     value: c.name,
     label: c.name,
@@ -355,7 +358,8 @@ function LocationStep({ draft, set, errors }: StepProps) {
         ...(here.city && !draft.city && { city: here.city }),
         ...(here.pincode && !draft.pincode && { pincode: here.pincode }),
       });
-      setNote('Using your current location');
+      setMapKey((k) => k + 1);
+      setNote('Using your current location — drag the pin if it is not exact');
     } catch (e) {
       setNote(e instanceof Error ? e.message : "Couldn't get your location — pick a city");
     } finally {
@@ -366,7 +370,8 @@ function LocationStep({ draft, set, errors }: StepProps) {
   const pickCity = (name: string) => {
     const city = CITY_PRESETS.find((c) => c.name === name)!;
     set({ lat: city.lat, lng: city.lng, city: city.name });
-    setNote(`Using the ${city.name} city center (exact map pin coming soon)`);
+    setMapKey((k) => k + 1);
+    setNote(`Showing the ${city.name} city center — drag the pin to the property`);
   };
 
   return (
@@ -379,6 +384,20 @@ function LocationStep({ draft, set, errors }: StepProps) {
           icon={<Ionicons name="navigate" size={18} color={colors.primary} />}
         />
         {note && <Text style={styles.hint}>{note}</Text>}
+        {pinned && (
+          <>
+            <MapView
+              key={mapKey}
+              config={{ center: { lat: draft.lat!, lng: draft.lng! }, zoom: 15, draggable: true }}
+              onEvent={(e) => {
+                if (e.type === 'move') set({ lat: e.lat, lng: e.lng });
+              }}
+              style={styles.map}
+              accessibilityLabel="Map — drag the pin to the exact property location"
+            />
+            <Text style={styles.hint}>Drag the pin, or tap the map, to mark the exact spot</Text>
+          </>
+        )}
         <Text style={styles.or}>Or pick a city</Text>
         <ChoiceChips
           label="City"
@@ -713,6 +732,7 @@ const styles = StyleSheet.create({
   row2: { flexDirection: 'row', gap: spacing.md },
   hint: { fontSize: 13, color: colors.primary },
   or: { fontSize: 13, color: colors.textMuted, textAlign: 'center' },
+  map: { height: 240, borderRadius: 12 },
   photoGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   photoTile: {
     width: 100,
