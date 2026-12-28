@@ -170,6 +170,41 @@ describe('listing se chat', () => {
   });
 });
 
+describe('listing pe Call (number masking)', () => {
+  it('doosre ki listing pe call: dev mode message, number kabhi response mein nahi', async () => {
+    const [poster, buyer] = [await login(app), await login(app)];
+    await http().patch('/v1/me').set(poster.auth).send({ name: 'Kumar Broker' }).expect(200);
+    const listing = await postListing(poster);
+
+    const res = await http().post(`/v1/listings/${listing.id}/call`).set(buyer.auth).expect(201);
+    expect(res.body).toEqual({ status: 'dev', message: expect.stringContaining('Kumar Broker') });
+    expect(JSON.stringify(res.body)).not.toMatch(/\+91|\d{10}/);
+  });
+
+  it('apni listing 400, band listing 409, na mili 404, bina login 401', async () => {
+    const [poster, buyer] = [await login(app), await login(app)];
+    const listing = await postListing(poster);
+    await http().post(`/v1/listings/${listing.id}/call`).set(poster.auth).expect(400);
+    await http()
+      .patch(`/v1/listings/${listing.id}/status`)
+      .set(poster.auth)
+      .send({ status: 'sold' })
+      .expect(200);
+    await http().post(`/v1/listings/${listing.id}/call`).set(buyer.auth).expect(409);
+    await http().post(`/v1/listings/${randomUUID()}/call`).set(buyer.auth).expect(404);
+    await http().post(`/v1/listings/${listing.id}/call`).expect(401);
+  });
+
+  it('ek ghante mein 10 se zyada calls nahi (429)', async () => {
+    const [poster, buyer] = [await login(app), await login(app)];
+    const listing = await postListing(poster);
+    for (let i = 0; i < 10; i++)
+      await http().post(`/v1/listings/${listing.id}/call`).set(buyer.auth).expect(201);
+    const res = await http().post(`/v1/listings/${listing.id}/call`).set(buyer.auth).expect(429);
+    expect(res.body.message).toMatch(/Too many calls/);
+  });
+});
+
 describe('search, views, my listings, status', () => {
   it('query string filters: bhk, price range, sort, total', async () => {
     const broker = await login(app);

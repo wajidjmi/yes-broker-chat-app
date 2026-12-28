@@ -122,6 +122,7 @@ export default function ListingDetailScreen() {
   const [gallery, setGallery] = useState<number | null>(null);
   const [startingChat, setStartingChat] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [calling, setCalling] = useState(false);
 
   const load = () => {
     setError(null);
@@ -183,6 +184,19 @@ export default function ListingDetailScreen() {
     }
   };
 
+  // Masked call: number app tak kabhi nahi aata — server provider se dono ko jodta hai
+  const call = async () => {
+    setCalling(true);
+    setNotice(null);
+    try {
+      setNotice((await api.callListing(listing.id)).message);
+    } catch (e) {
+      setNotice(e instanceof ApiError ? e.message : "Couldn't place the call. Please try again.");
+    } finally {
+      setCalling(false);
+    }
+  };
+
   return (
     <>
       <ScrollView
@@ -209,6 +223,9 @@ export default function ListingDetailScreen() {
                 onPress={() => void startChat()}
                 busy={startingChat}
               />
+            )}
+            {!mine && (
+              <Action icon="call-outline" label="Call" onPress={() => void call()} busy={calling} />
             )}
             <Action
               icon="location-outline"

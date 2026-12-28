@@ -203,3 +203,13 @@ export const updateListingStatusSchema = z.object({
   status: z.enum(['active', 'sold', 'rented']),
 });
 export type UpdateListingStatus = z.output<typeof updateListingStatusSchema>;
+
+/** Listing pe "Call" ka jawab — number kabhi nahi aata, sirf kya ho raha hai */
+export interface CallResponse {
+  /** connecting = provider aapko call kar raha hai; dev = local, koi asli call nahi */
+  status: 'connecting' | 'dev';
+  message: string;
+}
+
+/** Ek user ek ghante mein itni hi calls (har call ka paisa lagta hai, spam bhi rukta hai) */
+export const MAX_CALLS_PER_HOUR = 10;

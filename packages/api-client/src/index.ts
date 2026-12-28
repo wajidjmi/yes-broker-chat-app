@@ -1,5 +1,6 @@
 import type {
   AuthResponse,
+  CallResponse,
   ChatMessage,
   ConversationSummary,
   createListingSchema,
@@ -96,6 +97,8 @@ export function createApiClient({ baseUrl, getToken, fetch: fetchFn = fetch }: A
     listListings: (query: Partial<ListListingsQuery> = {}) =>
       request<ListingsPage>('GET', '/v1/listings', undefined, query),
     getListing: (id: string) => request<ListingDetail>('GET', `/v1/listings/${id}`),
+    /** Masked call — number nahi milta, server provider se jodta hai */
+    callListing: (id: string) => request<CallResponse>('POST', `/v1/listings/${id}/call`),
     createListing: (input: z.input<typeof createListingSchema>) =>
       request<ListingDetail>('POST', '/v1/listings', input),
     /** Apni listing edit — poora form (create jaisa) */
