@@ -6,6 +6,9 @@ import { createTokenService } from '@yes-broker/auth';
 import {
   createDb,
   getOrCreateDirectConversation,
+  pushTokensFor,
+  savePushToken,
+  updateUserProfile,
   upsertUserByPhone,
   type Database,
   type User,
@@ -16,7 +19,18 @@ import { Redis } from 'ioredis';
 import { io as connectClient, type Socket } from 'socket.io-client';
 import { afterAll, afterEach, beforeAll, describe, expect, inject, it } from 'vitest';
 import { RedisPresenceStore } from '../src/presence';
+import type { PushMessage, PushSender } from '../src/push';
 import { createChatServer, type ChatServer } from '../src/server';
+
+/** Expo ki jagah — bheje gaye notifications yaad rakhta hai; "gone…" token = app uninstall */
+class FakePush implements PushSender {
+  sent: PushMessage[] = [];
+  async send(messages: PushMessage[]) {
+    this.sent.push(...messages);
+    return { invalidTokens: messages.map((m) => m.to).filter((t) => t.includes('gone')) };
+  }
+}
+const push = new FakePush();
 
 type Client = Socket<ServerToClientEvents, ClientToServerEvents>;
 
@@ -35,6 +49,7 @@ async function startGateway() {
     tokens,
     presence: new RedisPresenceStore(pub),
     adapter: createAdapter(pub, sub),
+    push,
     logger: { info: () => {}, error: console.error },
   });
   await new Promise<void>((r) => http.listen(0, '127.0.0.1', r));
@@ -177,6 +192,47 @@ describe('message:send', () => {
     const c = await connect(0, a.token);
     const res = await c.emitWithAck('message:send', { ...text(conv.id), body: '' } as SendMessage);
     expect(res).toMatchObject({ ok: false, code: 'invalid' });
+  });
+});
+
+describe('push notifications', () => {
+  const waitFor = async (check: () => boolean | Promise<boolean>) => {
+    for (let i = 0; i < 40 && !(await check()); i++) await new Promise((r) => setTimeout(r, 50));
+  };
+
+  it('B offline → B ke phone pe notification (naam + message); B online → nahi', async () => {
+    const { a, b, conv } = await setupChat();
+    await updateUserProfile(db, a.id, { name: 'Ramesh Broker' });
+    const token = `ExponentPushToken[${randomUUID()}]`;
+    await savePushToken(db, b.id, token, 'android');
+    const ca = await connect(0, a.token);
+
+    await ca.emitWithAck('message:send', text(conv.id, 'Rate kya hai?'));
+    await waitFor(() => push.sent.some((m) => m.to === token));
+    expect(push.sent.filter((m) => m.to === token)).toEqual([
+      {
+        to: token,
+        title: 'Ramesh Broker',
+        body: 'Rate kya hai?',
+        data: { conversationId: conv.id },
+      },
+    ]);
+    // Bhejne wale (A) ko apne message ki notification nahi
+    expect(push.sent.some((m) => m.data.conversationId === conv.id && m.to !== token)).toBe(false);
+
+    await connect(1, b.token);
+    await ca.emitWithAck('message:send', text(conv.id, 'Hello?'));
+    await new Promise((r) => setTimeout(r, 300));
+    expect(push.sent.filter((m) => m.to === token)).toHaveLength(1);
+  });
+
+  it('app uninstall (DeviceNotRegistered) wala token DB se hat jaata hai', async () => {
+    const { a, b, conv } = await setupChat();
+    await savePushToken(db, b.id, `ExponentPushToken[gone-${randomUUID()}]`, 'ios');
+    const ca = await connect(0, a.token);
+    await ca.emitWithAck('message:send', text(conv.id));
+    await waitFor(async () => (await pushTokensFor(db, [b.id])).length === 0);
+    expect(await pushTokensFor(db, [b.id])).toEqual([]);
   });
 });
 

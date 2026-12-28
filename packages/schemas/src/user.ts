@@ -17,3 +17,15 @@ export const updateProfileSchema = z.object({
   companyName: z.string().trim().max(120).optional(),
 });
 export type UpdateProfile = z.output<typeof updateProfileSchema>;
+
+export const PUSH_PLATFORMS = ['ios', 'android'] as const;
+
+/** Phone ka Expo push token — login ke baad server ko */
+export const pushTokenSchema = z.object({
+  token: z
+    .string()
+    .max(200)
+    .regex(/^Expo(nent)?PushToken\[[\w-]+\]$/, 'Invalid push token'),
+  platform: z.enum(PUSH_PLATFORMS),
+});
+export type PushTokenInput = z.output<typeof pushTokenSchema>;

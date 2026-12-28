@@ -249,7 +249,7 @@ Ek machine se ~50-60k connections hi bante hain, isliye bade test ke liye 3-5 ma
 2. [x] Ticks, online/typing, last seen
 3. [x] Offline outbox + reconnect sync + gap fill; pending messages phone mein (SQLite / web localStorage) — app band karke kholo to bhi jaate hain (2026-12-10)
 4. [~] Chat mein photo bhejna + poori screen pe dekhna (2026-12-11). Baaki: listing card share
-5. [ ] Push notifications (Expo Go mein limited — development build chahiye)
+5. [~] Push notifications — code ready: offline user ko notification, tap = wahi chat, logout pe band (2026-12-11). Baaki: `eas init` + development build (Android Expo Go mein push nahi chalta)
 6. [x] Chat integration tests (2 gateways + Redis) + browser E2E (Playwright)
 
 ### Phase 3: Hardening + Beta (Week 9–11)

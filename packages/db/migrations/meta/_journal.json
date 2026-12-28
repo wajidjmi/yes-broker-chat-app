@@ -29,6 +29,13 @@
       "when": 1796965654200,
       "tag": "0003_drop_single_type_columns",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796995685633,
+      "tag": "0004_push_tokens",
+      "breakpoints": true
     }
   ]
 }

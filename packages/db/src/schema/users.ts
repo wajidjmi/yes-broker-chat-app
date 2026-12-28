@@ -1,4 +1,4 @@
-import { boolean, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { boolean, index, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 import { timestamps } from './columns';
 import { userRole } from './enums';
 
@@ -17,3 +17,23 @@ export const users = pgTable('users', {
 
 export type User = typeof users.$inferSelect;
 export type NewUser = typeof users.$inferInsert;
+
+/**
+ * Phone ka push token (Expo). Ek user ke kai phone; ek phone pe naya user login kare to token usi ka ho jaata hai.
+ * Token hi primary key — ek device ek hi user ko notification paaye.
+ */
+export const pushTokens = pgTable(
+  'push_tokens',
+  {
+    token: text('token').primaryKey(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    /** 'ios' | 'android' */
+    platform: text('platform').notNull(),
+    ...timestamps,
+  },
+  (t) => [index('push_tokens_user_idx').on(t.userId)],
+);
+
+export type PushToken = typeof pushTokens.$inferSelect;

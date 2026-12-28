@@ -4,3 +4,4 @@ export { sql } from 'drizzle-orm';
 export * from './repos/users';
 export * from './repos/chat';
 export * from './repos/listings';
+export * from './repos/push-tokens';
