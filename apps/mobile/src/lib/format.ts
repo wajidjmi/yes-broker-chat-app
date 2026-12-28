@@ -31,10 +31,11 @@ export function isSameDay(a: string, b: string): boolean {
   return startOfDay(new Date(a)) === startOfDay(new Date(b));
 }
 
-type NamePhone = { name: string | null; phone: string | null };
+type NamePhone = { name: string | null; phone: string | null; deleted?: boolean };
 
 /** Naam na ho to number ("+91 98765 43210"); number bhi chhupa ho (listing chat) to "User" */
 export function displayName(user: NamePhone): string {
+  if (user.deleted) return 'Deleted account';
   if (user.name) return user.name;
   if (!user.phone) return 'User';
   const m = /^\+91(\d{5})(\d{5})$/.exec(user.phone);

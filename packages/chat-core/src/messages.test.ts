@@ -58,7 +58,14 @@ describe('tickStatus', () => {
   const conv = (delivered: number, read: number) =>
     conversation('c1', 'peer', {
       peers: [
-        { id: 'peer', phone: '', name: null, lastDeliveredSeq: delivered, lastReadSeq: read },
+        {
+          id: 'peer',
+          phone: '',
+          name: null,
+          deleted: false,
+          lastDeliveredSeq: delivered,
+          lastReadSeq: read,
+        },
       ],
     });
 

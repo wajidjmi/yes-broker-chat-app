@@ -4,6 +4,7 @@ import type {
   ChatMessage,
   ConversationSummary,
   createListingSchema,
+  createReportSchema,
   ListingDetail,
   ListingsPage,
   ListListingsQuery,
@@ -11,6 +12,7 @@ import type {
   MyListing,
   MyProfile,
   PushTokenInput,
+  ReportResponse,
   UpdateListingStatus,
   startConversationSchema,
   updateProfileSchema,
@@ -91,6 +93,11 @@ export function createApiClient({ baseUrl, getToken, fetch: fetchFn = fetch }: A
     myListings: () => request<MyListing[]>('GET', '/v1/me/listings'),
     savePushToken: (input: PushTokenInput) => request<void>('PUT', '/v1/me/push-token', input),
     deletePushToken: (token: string) => request<void>('DELETE', '/v1/me/push-token', { token }),
+    /** Account hamesha ke liye delete — iske baad token bekaar (401) */
+    deleteAccount: () => request<void>('DELETE', '/v1/me'),
+    /** Listing ya chat ke doosre member ki report */
+    report: (input: z.input<typeof createReportSchema>) =>
+      request<ReportResponse>('POST', '/v1/reports', input),
     updateListingStatus: (id: string, status: UpdateListingStatus['status']) =>
       request<ListingDetail>('PATCH', `/v1/listings/${id}/status`, { status }),
 

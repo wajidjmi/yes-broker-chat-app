@@ -42,6 +42,7 @@ const privacy: LegalDocument = {
         'Listings you post (property details, price, address, map location and photos): shown publicly to other users so buyers and tenants can find the property.',
         'Chat messages and photos you send: stored so they can be delivered to the other person and synced across your devices.',
         'Call requests: which listing you called about and when, to connect the call, prevent spam and resolve complaints. We do not record calls.',
+        'Reports you send about a listing or user: to review them and act on abuse. The person you report is not told who reported them.',
         'Device location (only if you allow it): to show nearby listings and to place your property on the map. We do not track your location in the background.',
         'Push notification token: to notify you about new messages. It is deleted when you log out.',
         'Usage and technical data (listing views, IP address, device type, app version, error logs): to count views and leads on listings, keep the service secure, stop abuse and fix problems.',
@@ -51,7 +52,7 @@ const privacy: LegalDocument = {
       heading: '2. Consent',
       paragraphs: [
         'We process your personal data based on the consent you give when you create an account and use features such as location or notifications, and for legitimate uses allowed by law (for example, complying with legal requests or preventing fraud).',
-        'You can withdraw consent at any time: turn off location or notifications in your phone settings, delete a listing, or ask us to delete your account (see section 6). Withdrawing consent does not affect processing already done, and some features may stop working.',
+        'You can withdraw consent at any time: turn off location or notifications in your phone settings, delete a listing, or delete your account in the app (Profile → Delete account). Withdrawing consent does not affect processing already done, and some features may stop working.',
       ],
     },
     {
@@ -79,7 +80,7 @@ const privacy: LegalDocument = {
     {
       heading: '5. How long we keep data',
       bullets: [
-        'Account data: while your account is active, and deleted within a reasonable time after you ask us to delete it, unless the law requires us to keep it longer.',
+        'Account data: while your account is active. When you delete your account, your profile, number, listings and photos are erased immediately; reports and security logs may be kept for a limited time where the law requires it.',
         'Listings: while live, and for a limited time after they are sold, rented or removed, so you can see them in your profile.',
         'Chat messages: while the chat exists for either participant.',
         'Security logs and call requests: for up to 1 year, or longer if needed for a legal claim or investigation.',
@@ -90,7 +91,7 @@ const privacy: LegalDocument = {
       bullets: [
         'Access a summary of your personal data and how we use it.',
         'Correct or update your data. You can edit your profile and listings in the app.',
-        'Erase your data and delete your account.',
+        'Delete your account at any time in the app (Profile → Delete account). Your profile, name, mobile number, listings and photos are erased right away. Messages you already sent stay in the other person\'s chat, shown as "Deleted account".',
         'Withdraw consent (see section 2).',
         'Nominate another person to exercise your rights if you die or become unable to do so.',
         'Raise a grievance with us, and if you are not satisfied with our response, complain to the Data Protection Board of India.',
@@ -188,7 +189,7 @@ const terms: LegalDocument = {
       heading: '7. Removing content and suspending accounts',
       paragraphs: [
         'We may remove any listing or message, or suspend or delete any account, that breaks these terms or the law, or when required by a court or government order. Where possible, we will tell you why.',
-        'You can stop using the Service at any time and ask us to delete your account.',
+        'You can stop using the Service at any time and delete your account from Profile → Delete account.',
       ],
     },
     {
@@ -219,7 +220,7 @@ const terms: LegalDocument = {
     {
       heading: '12. Grievances and contact',
       paragraphs: [
-        'To report a listing, message or user, or to raise any complaint, contact our Grievance Officer. We acknowledge complaints within 24 hours and resolve them within 15 days (72 hours for requests to remove unlawful content).',
+        'To report a listing or user, tap "Report" on the listing or in the chat. For any other complaint, contact our Grievance Officer. We acknowledge complaints within 24 hours and resolve them within 15 days (72 hours for requests to remove unlawful content).',
         CONTACT,
       ],
     },

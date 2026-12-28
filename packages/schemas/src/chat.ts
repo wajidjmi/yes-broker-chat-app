@@ -38,6 +38,8 @@ export interface ConversationMemberState {
   id: string;
   name: string | null;
   phone: string | null;
+  /** Account delete ho chuka — app "Deleted account" dikhati hai, reply band */
+  deleted: boolean;
   lastDeliveredSeq: number;
   lastReadSeq: number;
 }

@@ -43,6 +43,7 @@ Ek hi codebase se **Android, iPhone, Website** (aur baad mein Desktop) app banti
 | Map pin + Home map view                    | ✅ Done      | `src/components/map`, `post.tsx`, `(tabs)/index.tsx`         |
 | Rate limits + security fixes               | ✅ Done      | `packages/auth/src/rate-limit.ts`, `apps/api/src/rate-limit` |
 | Privacy Policy + Terms (draft)             | 🟡 Draft     | `apps/mobile/src/legal`, `docs/legal/README.md`              |
+| Account delete, Report, views dedup        | ✅ Done      | `DELETE /v1/me`, `POST /v1/reports`, `listing_views`         |
 | Listing pe Call (number masking)           | 🟡 Dev mode  | `apps/api/src/calls`, `POST /v1/listings/:id/call`           |
 | Website (Next.js), Desktop                 | ⏳ Baad mein | —                                                            |
 
@@ -516,14 +517,50 @@ Theek paaye gaye (dobara check mat karna):
 **Abhi baaki:**
 
 - refresh token (abhi 30 din ka access token)
-- "Report listing / user"
-- account delete
-- views ka dedup (ek user baar-baar khole to har baar +1)
 - phone se chat shuru karne pe "ghost user" ban jaata hai, jo abhi sirf rate limit se ruka hai
 
 **Legal:** Privacy Policy + Terms `apps/mobile/src/legal/documents.ts` mein hain (ek jagah, English), aur screen
 `src/app/legal/[doc].tsx` pe dikhti hain. Ye screen `Stack.Protected` ke bahar hai taaki login se pehle bhi khule.
 Launch se pehle ki checklist aur trademark report: `docs/legal/README.md`.
+
+### 7.10 Account delete, Report, Views
+
+**Account delete** (`DELETE /v1/me` → `deleteAccount()` in `packages/db/src/repos/users.ts`, ek transaction):
+
+```
+listings (offers, media, views, call_requests cascade) DELETE
+push_tokens, call_requests (dono taraf), listing_views (main viewer) DELETE
+users: phone = 'deleted:<id>', name/role/company = null, deleted_at = now()   ← row rehti hai
+→ API: listing photos ki files hatao (jo kisi aur listing / chat photo mein use nahi ho rahi)
+```
+
+- Row kyun rehti hai: `messages.sender_id` aur `conversation_members.user_id` usi pe hain. Doosre ki chat
+  history na toote, isliye wahan "Deleted account" dikhta hai (`peers[].deleted = true`, naam aur number null).
+- Purana token: `AuthGuard` aur gateway ka `io.use` dono `isActiveUser()` check karte hain, isliye token turant 401 deta hai.
+- Gateway `message:send`: chat ka doosra member deleted ho to `forbidden` "This account has been deleted".
+  App mein input bar ki jagah note dikhta hai.
+- Usi number se login: `upsertUserByPhone` ko woh number nahi milta (phone badal chuka hai), isliye naya user banta hai.
+- Abhi khula: delete ke waqt agar socket already juda hai to woh reconnect tak juda rehta hai. App khud signOut
+  karti hai, isliye asli case mein nahi hota.
+
+**Report** (`POST /v1/reports`, table `reports`):
+
+- Listing report → `reported_user_id` = poster. User report → **conversation id** bhejte hain, server doosra
+  member nikalta hai, taaki koi kisi random user id ko report na kar sake.
+- Ek hi cheez 24 ghante mein dobara report ho to nayi row nahi banti (jawab wahi "Thanks…").
+- Rate limit: 20 reports/din.
+- Team abhi SQL se dekhti hai, admin panel Phase 4 mein:
+  `select * from reports where status = 'open' order by created_at;` (repo mein `listOpenReports`).
+  Action ke baad `status = 'resolved' | 'dismissed'` aur `resolved_at` set karo.
+- Auto-hide nahi kiya, warna competitor 3 report karke kisi ki listing hata deta.
+
+**Views:** `recordListingView` ek SQL mein yeh karta hai:
+
+- `listing_views (listing_id, viewer_id, day)` mein insert, `on conflict do nothing`
+- nayi row bani tabhi `views_count + 1`
+- din India ka hai (`now() at time zone 'Asia/Kolkata'`)
+
+Ek saath 3 request aayein tab bhi count 1 hi badhta hai (primary key).
 
 ## 8. App ka state kaise chalta hai
 

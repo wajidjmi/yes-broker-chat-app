@@ -7,3 +7,4 @@ export * from './message';
 export * from './chat';
 export * from './listing-view';
 export * from './format';
+export * from './report';

@@ -4,7 +4,8 @@
 > Phase 1 ki 5 screens ban gayi (Home, Search, Listing detail, Post, Profile) + chat (2026-12-10).
 > Listing edit, pending messages, multi-select, chat mein photo, push notifications (code), map (pin + map view) aur Call (number masking, dev mode) ban gaye (2026-12-11).
 > Rate limiting + security review ke fixes, Privacy Policy + Terms (draft) aur naam ka trademark check (2026-12-11) — risk mila, `docs/legal/README.md`.
-> Agla: naam ka faisla (lawyer), deploy + development build (push) + call provider, account delete.
+> Account delete, Report (listing + chat) aur views ki dedup (din mein ek user = 1 view) (2026-12-11).
+> Agla: naam ka faisla (lawyer), deploy + development build (push) + call provider.
 >
 > **Ye doc zinda hai:** har feature ke saath section 7 (Roadmap) ke checkbox update hote hain
 > (`[x]` = done, `[~]` = aadha, `[ ]` = baaki). Kya bana aur kaise — `docs/KT.md` (PDF: `docs/KT.pdf`).
@@ -259,7 +260,7 @@ Ek machine se ~50-60k connections hi bante hain, isliye bade test ke liye 3-5 ma
 
 1. [ ] Load testing
 2. [ ] Monitoring: Sentry + Grafana/Prometheus + alerts
-3. [~] Security review + rate limiting (2026-12-11): OTP / upload / post / chat start / har IP pe limit (Redis, sab servers ki ek ginti), chat mein 120 messages/min, security headers, CORS env, listing chat mein number masking, presence sirf chat walon ko, bahar ke photo links band. Baaki: refresh token (abhi 30 din ka token), "Report" button, account delete, view count dedup
+3. [~] Security review + rate limiting (2026-12-11): OTP / upload / post / chat start / har IP pe limit (Redis, sab servers ki ek ginti), chat mein 120 messages/min, security headers, CORS env, listing chat mein number masking, presence sirf chat walon ko, bahar ke photo links band. Report button, account delete, view dedup bhi ho gaye (2026-12-11). Baaki: refresh token (abhi 30 din ka token), reports dekhne ka admin panel
 4. [ ] **Closed beta: 50 asli brokers**, aur unke feedback se agla scope tay hoga
 
 ### Phase 4: Website + Desktop (Week 11–15)
