@@ -1,5 +1,3 @@
-import type { PublicUser } from '@yes-broker/schemas';
-
 const pad = (n: number) => String(n).padStart(2, '0');
 
 /** "14:05" */
@@ -33,15 +31,18 @@ export function isSameDay(a: string, b: string): boolean {
   return startOfDay(new Date(a)) === startOfDay(new Date(b));
 }
 
-/** Naam na ho to number dikhao: "+91 98765 43210" */
-export function displayName(user: Pick<PublicUser, 'name' | 'phone'>): string {
+type NamePhone = { name: string | null; phone: string | null };
+
+/** Naam na ho to number ("+91 98765 43210"); number bhi chhupa ho (listing chat) to "User" */
+export function displayName(user: NamePhone): string {
   if (user.name) return user.name;
+  if (!user.phone) return 'User';
   const m = /^\+91(\d{5})(\d{5})$/.exec(user.phone);
   return m ? `+91 ${m[1]} ${m[2]}` : user.phone;
 }
 
-export function initials(user: Pick<PublicUser, 'name' | 'phone'>): string {
-  if (!user.name) return user.phone.slice(-2);
+export function initials(user: NamePhone): string {
+  if (!user.name) return user.phone?.slice(-2) ?? '?';
   const parts = user.name.trim().split(/\s+/);
   return (
     (parts[0]?.[0] ?? '') + (parts.length > 1 ? (parts.at(-1)?.[0] ?? '') : '')

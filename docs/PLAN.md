@@ -2,7 +2,9 @@
 
 > **Status (2026-12-10):** Phase 0 (foundation) + local chat MVP ready — WhatsApp jaisi 1:1 chat local pe chal rahi hai.
 > Phase 1 ki 5 screens ban gayi (Home, Search, Listing detail, Post, Profile) + chat (2026-12-10).
-> Listing edit, pending messages, multi-select, chat mein photo, push notifications (code), map (pin + map view) aur Call (number masking, dev mode) ban gaye (2026-12-11). Agla: deploy + development build (push) + call provider.
+> Listing edit, pending messages, multi-select, chat mein photo, push notifications (code), map (pin + map view) aur Call (number masking, dev mode) ban gaye (2026-12-11).
+> Rate limiting + security review ke fixes, Privacy Policy + Terms (draft) aur naam ka trademark check (2026-12-11) — risk mila, `docs/legal/README.md`.
+> Agla: naam ka faisla (lawyer), deploy + development build (push) + call provider, account delete.
 >
 > **Ye doc zinda hai:** har feature ke saath section 7 (Roadmap) ke checkbox update hote hain
 > (`[x]` = done, `[~]` = aadha, `[ ]` = baaki). Kya bana aur kaise — `docs/KT.md` (PDF: `docs/KT.pdf`).
@@ -228,6 +230,7 @@ Ek machine se ~50-60k connections hi bante hain, isliye bade test ke liye 3-5 ma
 ### Phase 0: Foundation (Week 1–2)
 
 1. [ ] MVP features final
+   - [~] Naam "Yes Broker": shuruaati trademark check ho gaya (2026-12-11) — **medium-high risk** (yesbroker.in already real estate mein; NoBroker). Lawyer clearance baaki — `docs/legal/README.md`
 2. [x] Screens design (Figma ki jagah design canvas, 2026-12-10): Home B, Search A, Listing B, Post A, Profile C final — https://claude.ai/artifact/KVuExsHxvPRMP8DQrFvLQ7 (chat screens already bane hue)
 3. [x] DB schema — `packages/db` (users, listings + PostGIS, listing_media, conversations, members, messages)
 4. [x] Monorepo + CI + lint + tests setup (2026-12-08)
@@ -256,7 +259,7 @@ Ek machine se ~50-60k connections hi bante hain, isliye bade test ke liye 3-5 ma
 
 1. [ ] Load testing
 2. [ ] Monitoring: Sentry + Grafana/Prometheus + alerts
-3. [ ] Security review, rate limiting
+3. [~] Security review + rate limiting (2026-12-11): OTP / upload / post / chat start / har IP pe limit (Redis, sab servers ki ek ginti), chat mein 120 messages/min, security headers, CORS env, listing chat mein number masking, presence sirf chat walon ko, bahar ke photo links band. Baaki: refresh token (abhi 30 din ka token), "Report" button, account delete, view count dedup
 4. [ ] **Closed beta: 50 asli brokers**, aur unke feedback se agla scope tay hoga
 
 ### Phase 4: Website + Desktop (Week 11–15)
@@ -281,9 +284,9 @@ Requirement matching, broker CRM, group chat, verified badges, Razorpay subscrip
 
 **Legal:**
 
-- Privacy Policy + Terms (DPDP Act 2023)
-- RERA disclaimer
-- ⚠️ **Trademark check:** "Yes Broker" naam "NoBroker" se milta-julta hai. Launch se pehle lawyer se check karwana hai.
+- [~] Privacy Policy + Terms (DPDP Act 2023 + IT Rules 2021) — app mein draft (2026-12-11). Launch se pehle: company + Grievance Officer details, lawyer review, account delete, consent record — checklist `docs/legal/README.md`
+- [~] RERA: Terms mein poster ki zimmedari likhi hai; project listings pe RERA number + state QR field baaki
+- [~] ⚠️ **Trademark check (2026-12-11, shuruaati):** **medium-high risk** — yesbroker.in naam se real estate business pehle se chal raha hai (Hyderabad), NoBroker ne "NotBroker" pe case jeeta hai, Yes Bank ke Class 36 "YES" marks. Lawyer clearance + IP India search + backup naam — `docs/legal/README.md`
 
 ---
 

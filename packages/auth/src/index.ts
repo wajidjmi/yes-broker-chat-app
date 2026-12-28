@@ -45,3 +45,5 @@ export function createTokenService(secret: string, options: { expiresIn?: string
 }
 
 export type TokenService = ReturnType<typeof createTokenService>;
+
+export * from './rate-limit';

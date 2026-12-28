@@ -1,5 +1,5 @@
 import type { Server as HttpServer } from 'node:http';
-import type { TokenService } from '@yes-broker/auth';
+import type { RateLimiter, TokenService } from '@yes-broker/auth';
 import {
   appendMessage,
   findLastSeen,
@@ -10,6 +10,7 @@ import {
   type Database,
 } from '@yes-broker/db';
 import {
+  CHAT_MESSAGES_PER_MINUTE,
   presenceQuerySchema,
   receiptSchema,
   sendMessageSchema,
@@ -48,6 +49,10 @@ export interface ChatServerDeps {
   adapter?: Parameters<ChatIo['adapter']>[0];
   /** Offline members ko notification — na do to push band (tests, ya bina Expo ke) */
   push?: PushSender;
+  /** Spam / bot rokne ke liye — na do to koi limit nahi (purane tests) */
+  rateLimiter?: RateLimiter;
+  /** Browser (Expo web) kin domains se connect kar sakta hai; khaali = sab (local) */
+  corsOrigins?: string[];
   logger?: Pick<Console, 'error' | 'info'>;
 }
 
@@ -69,9 +74,11 @@ export function createChatServer(httpServer: HttpServer, deps: ChatServerDeps): 
   const io: ChatIo = new Server(httpServer, {
     // Sirf WebSocket: load balancer pe sticky sessions ki zaroorat nahi
     transports: ['websocket'],
-    cors: { origin: true },
+    cors: { origin: deps.corsOrigins?.length ? deps.corsOrigins : true },
     pingInterval: 25_000,
     pingTimeout: 20_000,
+    // Sabse bada event = 4000 akshar ka message (~16 KB UTF-8). 1 MB default bekaar ka bada hai
+    maxHttpBufferSize: 64 * 1024,
   });
   if (deps.adapter) io.adapter(deps.adapter);
 
@@ -125,6 +132,15 @@ export function createChatServer(httpServer: HttpServer, deps: ChatServerDeps): 
         const members = await membersOf(parsed.data.conversationId);
         if (!members) return ack(fail('forbidden', 'You are not a member of this chat'));
 
+        if (deps.rateLimiter) {
+          const r = await deps.rateLimiter.hit(`chat-send:${userId}`, {
+            limit: CHAT_MESSAGES_PER_MINUTE,
+            windowMs: 60_000,
+          });
+          if (!r.allowed)
+            return ack(fail('rate_limited', 'You are sending messages too fast. Please wait.'));
+        }
+
         try {
           const { message, duplicate } = await appendMessage(db, userId, parsed.data);
           ack({ ok: true, message });
@@ -174,7 +190,9 @@ export function createChatServer(httpServer: HttpServer, deps: ChatServerDeps): 
         if (typeof ack !== 'function') return;
         const parsed = presenceQuerySchema.safeParse(raw);
         if (!parsed.success) return ack(fail('invalid', 'Invalid user ids'));
-        const ids = parsed.data.userIds;
+        // Sirf unka status jinke saath meri chat hai — warna koi bhi kisi broker ka online/last seen track kar leta
+        const peers = new Set(await getPeerIds(db, userId));
+        const ids = parsed.data.userIds.filter((id) => peers.has(id));
         const [online, rows] = await Promise.all([
           presence.onlineUserIds(ids),
           findLastSeen(db, ids),

@@ -18,6 +18,7 @@
     "@yes-broker/auth": "workspace:*",
     "@yes-broker/db": "workspace:*",
     "@yes-broker/schemas": "workspace:*",
+    "ioredis": "catalog:",
     "reflect-metadata": "catalog:",
     "rxjs": "catalog:",
     "zod": "catalog:"

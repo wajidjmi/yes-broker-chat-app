@@ -44,23 +44,26 @@ describe('listing photos', () => {
     expect(createListingSchema.parse(base).photos).toEqual([]);
   });
 
-  it('apne server ki /uploads aur https photos chalti hain', () => {
+  it('sirf apne server ki /uploads photos chalti hain', () => {
     const r = createListingSchema.safeParse({
       ...base,
       photos: [
         { url: '/uploads/abc-123.jpg' },
-        { url: 'https://cdn.example.com/a.jpg', width: 800, height: 600 },
+        { url: '/uploads/3f2a.webp', width: 800, height: 600 },
       ],
     });
     expect(r.success).toBe(true);
   });
 
-  it.each(['http://evil.com/a.jpg', '/uploads/../../etc/passwd', 'javascript:alert(1)'])(
-    'galat photo link reject: %s',
-    (url) => {
-      expect(createListingSchema.safeParse({ ...base, photos: [{ url }] }).success).toBe(false);
-    },
-  );
+  it.each([
+    'http://evil.com/a.jpg',
+    'https://tracker.example.com/pixel.jpg',
+    '/uploads/../../etc/passwd',
+    '/uploads/a.svg',
+    'javascript:alert(1)',
+  ])('galat photo link reject: %s', (url) => {
+    expect(createListingSchema.safeParse({ ...base, photos: [{ url }] }).success).toBe(false);
+  });
 });
 
 describe('startConversationSchema', () => {

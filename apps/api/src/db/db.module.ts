@@ -17,7 +17,11 @@ class DbShutdown implements OnApplicationShutdown {
 @Global()
 @Module({
   providers: [
-    { provide: DB, inject: [ENV], useFactory: (env: Env) => createDb(env.DATABASE_URL) },
+    {
+      provide: DB,
+      inject: [ENV],
+      useFactory: (env: Env) => createDb(env.DATABASE_URL, { max: env.DATABASE_POOL_MAX }),
+    },
     DbShutdown,
   ],
   exports: [DB],

@@ -50,6 +50,8 @@ function RootStack() {
         <Stack.Protected guard={!signedIn}>
           <Stack.Screen name="login" options={{ headerShown: false }} />
         </Stack.Protected>
+        {/* Login se pehle aur baad dono */}
+        <Stack.Screen name="legal/[doc]" options={{ title: '' }} />
       </Stack>
     </>
   );

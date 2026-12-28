@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '@/auth/auth-context';
 import { PrimaryButton, TextField } from '@/components/form';
 import { DEV_OTP_HINT } from '@/config';
+import { LegalConsentNote } from '@/components/legal-links';
 import { colors, spacing } from '@/theme';
 
 type Step = 'phone' | 'otp' | 'name';
@@ -124,7 +125,10 @@ export default function LoginScreen() {
         </View>
 
         {step === 'phone' && (
-          <PrimaryButton title="Send OTP" onPress={requestOtp} loading={loading} />
+          <>
+            <PrimaryButton title="Send OTP" onPress={requestOtp} loading={loading} />
+            <LegalConsentNote />
+          </>
         )}
         {step === 'otp' && (
           <PrimaryButton

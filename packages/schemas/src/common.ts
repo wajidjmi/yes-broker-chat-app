@@ -26,8 +26,12 @@ export const indianPhoneSchema = z
 
 export const pincodeSchema = z.string().regex(/^[1-9]\d{5}$/, 'Pincode must be 6 digits');
 
-/** Apne server pe upload hui file (`/uploads/…`) ya kisi CDN ka https link — koi bhi bahar ka http / script link nahi */
+/**
+ * Sirf apne server pe upload hui file (`/uploads/…`). Bahar ka koi bhi link nahi — warna kisi ki chat / feed
+ * mein "tracking photo" daal ke dekhne wale ka IP aur padhne ka time pata chal jaata.
+ * S3 + CDN aane pe yahan sirf apna CDN host allow karna.
+ */
 export const mediaUrlSchema = z
   .string()
   .max(500)
-  .refine((u) => /^\/uploads\/[\w.-]+$/.test(u) || /^https:\/\//.test(u), 'Invalid photo URL');
+  .regex(/^\/uploads\/[\w-]+\.(jpe?g|png|webp)$/i, 'Invalid photo URL');

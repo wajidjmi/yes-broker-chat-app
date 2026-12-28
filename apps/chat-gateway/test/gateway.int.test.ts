@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { createServer, type Server as HttpServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { createAdapter } from '@socket.io/redis-adapter';
-import { createTokenService } from '@yes-broker/auth';
+import { createTokenService, type RateLimiter } from '@yes-broker/auth';
 import {
   createDb,
   getOrCreateDirectConversation,
@@ -32,6 +32,15 @@ class FakePush implements PushSender {
 }
 const push = new FakePush();
 
+/** Jo user is set mein hai uske messages "bahut tez" (limit khatam) */
+const throttled = new Set<string>();
+const rateLimiter: RateLimiter = {
+  hit: async (key) => {
+    const blocked = [...throttled].some((id) => key.endsWith(id));
+    return { allowed: !blocked, count: blocked ? 999 : 1, retryAfterMs: 1000 };
+  },
+};
+
 type Client = Socket<ServerToClientEvents, ClientToServerEvents>;
 
 const tokens = createTokenService('x'.repeat(32));
@@ -50,6 +59,7 @@ async function startGateway() {
     presence: new RedisPresenceStore(pub),
     adapter: createAdapter(pub, sub),
     push,
+    rateLimiter,
     logger: { info: () => {}, error: console.error },
   });
   await new Promise<void>((r) => http.listen(0, '127.0.0.1', r));
@@ -270,13 +280,35 @@ describe('presence', () => {
     const cb = await connect(1, b.token);
     expect(await online).toMatchObject({ userId: b.id, online: true });
 
-    const query = await ca.emitWithAck('presence:query', { userIds: [b.id] });
-    expect(query).toMatchObject({ ok: true, presence: [{ userId: b.id, online: true }] });
+    // Anjaan user (koi chat nahi) ka status nahi milta — sirf apne chat wale
+    const stranger = await newUser();
+    await connect(1, stranger.token);
+    const query = await ca.emitWithAck('presence:query', { userIds: [b.id, stranger.id] });
+    expect(query).toEqual({
+      ok: true,
+      presence: [expect.objectContaining({ userId: b.id, online: true })],
+    });
 
     const offline = next(ca, 'presence');
     cb.disconnect();
     const update = await offline;
     expect(update).toMatchObject({ userId: b.id, online: false });
     expect(update.lastSeenAt).toBeTruthy();
+  });
+});
+
+describe('rate limit', () => {
+  it('bahut tez bhejne pe rate_limited (message save nahi), baaki users pe asar nahi', async () => {
+    const { a, b, conv } = await setupChat();
+    const [ca, cb] = [await connect(0, a.token), await connect(1, b.token)];
+    throttled.add(a.id);
+    try {
+      const ack = await ca.emitWithAck('message:send', text(conv.id));
+      expect(ack).toMatchObject({ ok: false, code: 'rate_limited' });
+      expect(await countEvents(cb, 'message:new')).toBe(0);
+      expect(await cb.emitWithAck('message:send', text(conv.id))).toMatchObject({ ok: true });
+    } finally {
+      throttled.delete(a.id);
+    }
   });
 });

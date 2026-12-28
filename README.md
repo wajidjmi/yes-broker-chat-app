@@ -3,7 +3,7 @@
 Real estate leads + WhatsApp jaisi real-time chat — brokers, owners aur buyers ke liye.
 Ek hi code se **Android, iPhone, Website** (aur baad mein Desktop) app.
 
-> **Abhi kya chal raha hai (status):** Local trial. Login (OTP), **property post karna** (5 step, photos ke saath),
+> **Abhi kya chal raha hai (status):** Local trial. Login (OTP, spam se bachne ke liye rate limit), Privacy Policy + Terms (draft), **property post karna** (5 step, photos ke saath),
 > **Home feed** (photo cards, Buy/Rent/Plot/Shop/PG, search, city / "mere paas"), **Listing detail**, **Search**
 > (filters + sort), **Profile / My business** (views, leads, Mark sold) aur listing pe **Chat** —
 > WhatsApp jaisi real-time chat (✓ / ✓✓ / blue ticks, "typing…", online / last seen).
@@ -224,6 +224,8 @@ Phir "Roz chalana" wale steps.
 | Chat mein photo       | Chat kholo → message box ke left mein 🖼 button → photo chuno → bhej di (pehle upload hoti hai, isliye net chahiye). Doosre ki chat list mein "📷 Photo"; photo pe tap = poori screen                                                                                              |
 | Push notification     | ⚠️ Browser aur **Android Expo Go mein nahi chalta** (Expo ka rule). Chahiye: `eas init` (Expo account) + development build — neeche "Push notifications test karna" dekho. Code ready hai: app band ho to naye message ki notification, tap = wahi chat                           |
 | Map                   | **Home** pe search box ke right mein **Map** → listings ke price pins → pin tap = neeche card → detail. **Post** ke Location step mein GPS / city ke baad map pe pin khiskao (ya map pe tap) = exact jagah. Detail pe Address ke neeche chhota map. Map ke liye internet chahiye  |
+| Rate limit (spam rok) | Login pe ek hi number se 6 baar **Send OTP** → "Too many OTP requests for this number. Please try again in 15 minutes." (localhost pe IP wali limit band hai, number wali chalti hai). Galat OTP 10 baar → sahi OTP bhi 15 min tak nahi chalega                                   |
+| Privacy / Terms       | Login screen pe neeche "By continuing, you agree to our **Terms of Service** and **Privacy Policy**" → tap = poora page. Profile ke neeche bhi dono links                                                                                                                         |
 | Call (number masking) | Doosre ki listing ki detail pe **Call** → abhi dev mode: koi asli call nahi, message aata hai ki live app mein hum aapko call karke owner se jodenge (dono ke number chhupe). Ek ghante mein 10 se zyada nahi                                                                     |
 | Offline message       | Chat kholo → Wi-Fi band karo (ya API/gateway band) → message bhejo (🕓) → app band karke kholo → message abhi bhi 🕓 → net wapas → apne aap chala jaata hai (✓✓)                                                                                                                  |
 
@@ -242,6 +244,40 @@ eas build --profile development --platform android   # APK banta hai, phone pe i
 Android ke liye Firebase (FCM V1) key Expo dashboard mein daalni hoti hai; iPhone ke liye Apple Developer account ($99/saal).
 Phir: phone pe login → app band karo → doosre user se message bhejo → notification → tap = wahi chat.
 Push band karna ho (jaise offline kaam): `.env` mein `PUSH_ENABLED=false`.
+
+### Database Supabase pe (optional — Docker ki jagah)
+
+Haan, local Docker Postgres ki jagah **Supabase** ka free Postgres chal jaata hai: `pnpm dev`, `pnpm db:migrate`,
+`pnpm db:seed` aur browser E2E ke liye. Code mein kuch nahi badalna, sirf `.env`.
+
+1. supabase.com pe project banao, region **Mumbai (ap-south-1)** chuno, kyunki paas hai to tez chalega.
+2. PostGIS: kuch nahi karna. Pehli migration khud `CREATE EXTENSION postgis` chalati hai.
+   Error aaye to Dashboard → Database → Extensions → **postgis** on karo.
+3. Dashboard → **Connect** → **Session pooler** wala URL copy karo (port **5432**).
+   Direct connection mat lo, woh sirf IPv6 pe chalta hai. Transaction pooler (6543) bhi mat lo,
+   kyunki chat ke transactions aur migrations ke liye session mode chahiye.
+4. `.env` mein:
+
+   ```bash
+   DATABASE_URL=postgresql://postgres.<project-ref>:<password>@aws-0-ap-south-1.pooler.supabase.com:5432/postgres?sslmode=no-verify
+   DATABASE_POOL_MAX=5        # free plan ke kam connections: API 5 + chat 5
+   ```
+
+   Password mein `@ # /` jaise characters hon to unhe URL-encode karo (`@` → `%40`).
+   `sslmode=no-verify` = connection encrypted hai, par certificate check nahi hota. Trial ke liye theek hai.
+   Production mein Supabase ka CA certificate download karke `?sslrootcert=/path/prod-ca-2021.crt&sslmode=verify-full` lagao.
+
+5. `pnpm db:migrate && pnpm db:seed`, phir `pnpm dev`.
+
+Dhyan rakhne wali baatein:
+
+- **Redis Supabase mein nahi hai.** Chat server ke liye Redis chahiye: `pnpm db:up` (sirf Redis bhi chalega), ya
+  Upstash ka free Redis (`REDIS_URL=rediss://…`).
+- `pnpm test:integration` **Supabase use nahi karta.** Woh har baar Docker mein naya, khaali DB banata hai, taaki
+  tests ek doosre ka data na bigaadein. Isliye integration tests ke liye Docker chahiye hi.
+- Photos abhi bhi aapke computer pe (`apps/api/uploads`) rehti hain, Supabase pe nahi.
+- Ek Supabase DB pe do developer `pnpm db:migrate` alag-alag branches se na chalayein, warna schema aage-peeche ho jayega.
+  Har developer apna project banaye.
 
 ## Tests chalana
 
@@ -277,6 +313,9 @@ Push band karna ho (jaise offline kaam): `.env` mein `PUSH_ENABLED=false`.
 | Phone pe listing ki photo nahi dikhti                                     | Photo API se aati hai (`http://<Mac ka IP>:4000/uploads/…`). Phone aur Mac same Wi-Fi pe? Mac firewall pe "Allow"?                                                                                                                                          |
 | "Location ki permission nahi mili"                                        | Phone settings → Expo Go → Location allow karo, ya location step pe city chuno                                                                                                                                                                              |
 | Photo upload pe "Sirf JPG, PNG ya WEBP"                                   | HEIC / GIF nahi chalti — phone camera settings mein "Most compatible" (JPG) karo ya doosri photo chuno                                                                                                                                                      |
+| "Too many OTP requests" / "Too many attempts"                             | Rate limit (spam se bachav), message mein likha hai kitni der baad. Local pe jaldi reset karna ho: `docker compose exec redis redis-cli --scan --pattern 'rl:*'` se keys dekho, phir `docker compose exec redis redis-cli del <key>`                        |
+| Supabase: `self-signed certificate in certificate chain`                  | URL ke end mein `?sslmode=no-verify` lagao (upar "Database Supabase pe" dekho)                                                                                                                                                                              |
+| Supabase: `Max client connections reached` / `ENOTFOUND db.…supabase.co`  | `.env` mein `DATABASE_POOL_MAX=5` rakho. ENOTFOUND aaye to Direct ki jagah **Session pooler** wala URL lo                                                                                                                                                   |
 | Notification nahi aati                                                    | Browser / Android Expo Go mein push nahi chalta — development build chahiye (upar "Push notifications test karna"). Phone settings → Yes Broker → Notifications on? App khuli ho (chat server se judi) to notification nahi aati — message seedha chat mein |
 | Map khaali / grey dikhta hai                                              | Map ke tiles internet se aate hain (OpenStreetMap) — net check karo. Office network `tile.openstreetmap.org` ya `cdnjs.cloudflare.com` block karta ho to mobile hotspot try karo                                                                            |
 | "Connecting…" banner hatta nahi                                           | Chat server (4001) band hai — Terminal 1 dekho                                                                                                                                                                                                              |

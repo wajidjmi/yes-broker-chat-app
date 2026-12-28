@@ -90,13 +90,16 @@ describe('sending', () => {
     expect(messagesOf()).toMatchObject([{ seq: 1 }]);
   });
 
-  it('server error (internal) pe bhi retry', async () => {
-    transport.behaviours = ['internal'];
-    client.sendText(C1, 'hello');
-    await flush();
-    await vi.advanceTimersByTimeAsync(1000);
-    expect(messagesOf()).toMatchObject([{ seq: 1 }]);
-  });
+  it.each(['internal', 'rate_limited'] as const)(
+    'server ka "%s" pe message rehta hai, baad mein retry',
+    async (code) => {
+      transport.behaviours = [code];
+      client.sendText(C1, 'hello');
+      await flush();
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(messagesOf()).toMatchObject([{ seq: 1 }]);
+    },
+  );
 
   it('forbidden pe failed mark, tap karke retry', async () => {
     transport.behaviours = ['forbidden'];

@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { ApiError } from '@yes-broker/api-client';
 import { USER_ROLE_LABELS, type MyListing } from '@yes-broker/schemas';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { Link, useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
@@ -199,15 +199,26 @@ export default function ProfileScreen() {
           )
         }
         ListFooterComponent={
-          <Pressable
-            onPress={() => void signOut()}
-            style={styles.logout}
-            accessibilityRole="button"
-            accessibilityLabel="Log out"
-          >
-            <Ionicons name="log-out-outline" size={20} color={colors.danger} />
-            <Text style={styles.logoutText}>Log out</Text>
-          </Pressable>
+          <View>
+            <View style={styles.legal}>
+              <Link href="/legal/privacy" style={styles.legalLink} accessibilityRole="link">
+                Privacy Policy
+              </Link>
+              <Text style={styles.legalDot}>·</Text>
+              <Link href="/legal/terms" style={styles.legalLink} accessibilityRole="link">
+                Terms of Service
+              </Link>
+            </View>
+            <Pressable
+              onPress={() => void signOut()}
+              style={styles.logout}
+              accessibilityRole="button"
+              accessibilityLabel="Log out"
+            >
+              <Ionicons name="log-out-outline" size={20} color={colors.danger} />
+              <Text style={styles.logoutText}>Log out</Text>
+            </Pressable>
+          </View>
         }
       />
     </View>
@@ -279,4 +290,13 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.xl,
   },
   logoutText: { color: colors.danger, fontSize: 16, fontWeight: '600' },
+  legal: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: spacing.sm,
+    marginTop: spacing.xl,
+  },
+  legalLink: { color: colors.primary, fontSize: 14, fontWeight: '600' },
+  legalDot: { color: colors.textMuted, fontSize: 14 },
 });
