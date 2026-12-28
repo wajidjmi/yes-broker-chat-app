@@ -112,6 +112,32 @@ describe('sending', () => {
     expect(messagesOf()[0]?.failed).toBeFalsy();
   });
 
+  it('photo: turant dikhti hai (payload ke saath), server ko link + size jaata hai', async () => {
+    const image = { mediaUrl: '/uploads/a.jpg', width: 800, height: 600 };
+    client.sendImage(C1, image, '  Lobby  ');
+    expect(messagesOf()).toMatchObject([
+      { type: 'image', body: 'Lobby', payload: image, seq: null },
+    ]);
+    await flush();
+    expect(transport.sent.at(-1)).toMatchObject({ type: 'image', ...image, caption: 'Lobby' });
+    expect(messagesOf()).toMatchObject([{ type: 'image', seq: 1 }]);
+  });
+
+  it('failed photo bhi tap karke dobara jaati hai (same clientMsgId)', async () => {
+    transport.behaviours = ['forbidden'];
+    client.sendImage(C1, { mediaUrl: '/uploads/a.jpg', width: 800, height: 600 });
+    await flush();
+    const [failed] = messagesOf();
+    client.retry(C1, failed!.clientMsgId);
+    await flush();
+    expect(transport.sent.at(-1)).toMatchObject({
+      type: 'image',
+      clientMsgId: failed!.clientMsgId,
+      mediaUrl: '/uploads/a.jpg',
+    });
+    expect(messagesOf()).toMatchObject([{ seq: 1 }]);
+  });
+
   it('apna echo (message:new) aane pe duplicate nahi banta', async () => {
     client.sendText(C1, 'hello');
     await flush();

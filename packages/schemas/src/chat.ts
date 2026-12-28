@@ -72,6 +72,35 @@ export function messageContent(input: SendMessage): {
   }
 }
 
+export interface ImagePayload {
+  mediaUrl: string;
+  width: number;
+  height: number;
+}
+
+/** Photo message ka payload — type image na ho ya data adhoora ho to null */
+export function imagePayload(m: Pick<ChatMessage, 'type' | 'payload'>): ImagePayload | null {
+  const p = m.payload;
+  if (m.type !== 'image' || !p) return null;
+  const { mediaUrl, width, height } = p as Partial<ImagePayload>;
+  if (typeof mediaUrl !== 'string' || !(Number(width) > 0) || !(Number(height) > 0)) return null;
+  return { mediaUrl, width: Number(width), height: Number(height) };
+}
+
+/** Chat list aur notification ki ek line: text jaisa hai, photo → "📷 Photo" (caption ho to woh) */
+export function messagePreview(m: Pick<ChatMessage, 'type' | 'body'>): string {
+  switch (m.type) {
+    case 'text':
+      return m.body ?? '';
+    case 'image':
+      return `📷 ${m.body || 'Photo'}`;
+    case 'listing_card':
+      return '🏠 Property';
+    case 'location':
+      return `📍 ${m.body || 'Location'}`;
+  }
+}
+
 // ---------- REST inputs ----------
 
 /** Number se chat, ya listing pe "Chat" dabao (tab uske poster se chat) */

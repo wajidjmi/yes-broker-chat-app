@@ -23,23 +23,24 @@ Ek hi codebase se **Android, iPhone, Website** (aur baad mein Desktop) app banti
 
 ### Abhi kya bana hua hai (status)
 
-| Hissa                                       | Status       | Kahaan                                                      |
-| ------------------------------------------- | ------------ | ----------------------------------------------------------- |
-| Monorepo, CI, lint, tests                   | ✅ Done      | root, `.github/workflows/ci.yml`                            |
-| Shared validation (property, chat)          | ✅ Done      | `packages/schemas`                                          |
-| Database schema (users, listings, chat)     | ✅ Done      | `packages/db`                                               |
-| OTP login (dev mode: 123456)                | ✅ Done      | `apps/api/src/auth`                                         |
-| Real-time 1:1 chat (ticks, typing, online)  | ✅ Done      | `apps/chat-gateway`, `packages/chat-core`, `apps/mobile`    |
-| UI design (5 screens final)                 | ✅ Done      | Design canvas — link `docs/DECISIONS.md` mein               |
-| Home feed (design B) + bottom nav           | ✅ Done      | `apps/mobile/src/app/(tabs)`, `GET /v1/listings`            |
-| Property post wizard (design A) + photos    | ✅ Done      | `apps/mobile/src/app/post.tsx`, `/v1/listings`, `/v1/media` |
-| Listing pe "Chat" (poster se chat)          | ✅ Done      | `POST /v1/conversations { listingId }`                      |
-| Listing detail (design B)                   | ✅ Done      | `apps/mobile/src/app/listing/[id].tsx`                      |
-| Search + filters + sort (design A)          | ✅ Done      | `(tabs)/search.tsx`, `GET /v1/listings`                     |
-| Profile / My business (design C)            | ✅ Done      | `(tabs)/profile.tsx`, `/v1/me/listings`, status endpoint    |
-| Listing edit (same wizard, pehle se bhara)  | ✅ Done      | `post.tsx?edit=<id>`, `PUT /v1/listings/:id`                |
-| Map pin, push notifications, photos in chat | ⏳ Baaki     | —                                                           |
-| Website (Next.js), Desktop                  | ⏳ Baad mein | —                                                           |
+| Hissa                                      | Status       | Kahaan                                                      |
+| ------------------------------------------ | ------------ | ----------------------------------------------------------- |
+| Monorepo, CI, lint, tests                  | ✅ Done      | root, `.github/workflows/ci.yml`                            |
+| Shared validation (property, chat)         | ✅ Done      | `packages/schemas`                                          |
+| Database schema (users, listings, chat)    | ✅ Done      | `packages/db`                                               |
+| OTP login (dev mode: 123456)               | ✅ Done      | `apps/api/src/auth`                                         |
+| Real-time 1:1 chat (ticks, typing, online) | ✅ Done      | `apps/chat-gateway`, `packages/chat-core`, `apps/mobile`    |
+| UI design (5 screens final)                | ✅ Done      | Design canvas — link `docs/DECISIONS.md` mein               |
+| Home feed (design B) + bottom nav          | ✅ Done      | `apps/mobile/src/app/(tabs)`, `GET /v1/listings`            |
+| Property post wizard (design A) + photos   | ✅ Done      | `apps/mobile/src/app/post.tsx`, `/v1/listings`, `/v1/media` |
+| Listing pe "Chat" (poster se chat)         | ✅ Done      | `POST /v1/conversations { listingId }`                      |
+| Listing detail (design B)                  | ✅ Done      | `apps/mobile/src/app/listing/[id].tsx`                      |
+| Search + filters + sort (design A)         | ✅ Done      | `(tabs)/search.tsx`, `GET /v1/listings`                     |
+| Profile / My business (design C)           | ✅ Done      | `(tabs)/profile.tsx`, `/v1/me/listings`, status endpoint    |
+| Listing edit (same wizard, pehle se bhara) | ✅ Done      | `post.tsx?edit=<id>`, `PUT /v1/listings/:id`                |
+| Chat mein photo (bhejo, poori screen)      | ✅ Done      | `chat-core` `sendImage`, `MessageBubble`, `chat/[id].tsx`   |
+| Map pin, push notifications                | ⏳ Baaki     | —                                                           |
+| Website (Next.js), Desktop                 | ⏳ Baad mein | —                                                           |
 
 Poora roadmap: `docs/PLAN.md`. Har decision ka "kyun": `docs/DECISIONS.md`.
 
@@ -457,16 +458,22 @@ gap fill galat seq se fetch kar raha tha.
 
 ---
 
-## 11. Naya feature kaise jodein — example: "chat mein photo bhejna"
+## 11. Naya feature kaise jodein — example: "chat mein photo bhejna" (aise hi bana)
 
-1. **Schema** — `packages/schemas`: `image` message type pehle se hai (`MESSAGE_TYPES`, `sendMessageSchema`). Nayi
-   type chahiye to `enums.ts` mein add → `pnpm db:generate` → migration check.
-2. **Upload** — API mein presigned-URL endpoint (photo seedha storage pe, chat server pe bojh nahi) + test.
-3. **DB** — `appendMessage` already `payload` mein image data save karta hai (`messageContent()`).
-4. **chat-core** — `sendImage()` method (outbox same rahega) + unit test fake transport se.
-5. **UI** — `MessageBubble` mein image render + component test.
-6. **E2E** — Playwright mein photo bhejne ka step.
-7. **Docs** — README "kya try karein", PLAN checkbox, KT section 5/7, `pnpm docs:pdf`.
+1. **Schema** — `packages/schemas`: `image` message type pehle se tha. Link `mediaUrlSchema` (`common.ts`) se check
+   hota hai — sirf apne server ka `/uploads/…` ya `https://` (listing photos bhi yahi use karti hain, DRY).
+   `imagePayload()` + `messagePreview()` ("📷 Photo") — app, chat list aur aage push notification sab yahi use karenge.
+2. **Upload** — wahi `POST /v1/media` jo listing photos ka hai (bytes se JPG/PNG/WEBP check). S3 aane pe presigned URL.
+3. **DB** — `appendMessage` already `payload` mein image data save karta tha (`messageContent()`); test add kiya.
+4. **chat-core** — `sendImage()` (outbox same), `retry()` ab text + photo dono ke liye (`resendInput`).
+5. **UI** — `ChatInputBar` mein photo button (upload ke waqt spinner), `MessageBubble` mein photo (240px chaudai,
+   lambai ratio se 140–320), tap = `PhotoGallery` poori screen. Upload fail → input ke upar laal line.
+6. **E2E** — `e2e/chat-photo.spec.ts`: photo chuno → doosre ki chat list mein "📷 Photo" → tap = poori screen.
+7. **Docs** — README "kya try karein", PLAN checkbox, KT, DECISIONS, `pnpm docs:pdf`.
+
+**Kyun pehle upload, phir message:** message outbox mein sirf chhota JSON rehta hai. Photo (MBs) ko outbox mein rakhna
+= phone ki storage + app restart pe file ka path kho sakta hai. Isliye net na ho to photo bhejna turant error deta hai
+(text messages offline bhi queue hote hain).
 
 Har layer apni jagah, har layer ka apna test — yahi **component-based + DRY** ka matlab hai.
 
@@ -556,7 +563,7 @@ Har layer apni jagah, har layer ka apna test — yahi **component-based + DRY** 
 1. Deploy (beta brokers ke liye) + push notifications (development build), photos S3 + CDN pe
 2. Call button + number masking (privacy), "Report fake listing"
 3. Purani photos (edit mein hatai hui) disk se saaf karna — background job
-4. Map pe exact pin (abhi GPS ya city center), chat mein photo + property card
+4. Map pe exact pin (abhi GPS ya city center), chat mein property card
 5. Load testing (k6) — 1k → 10k → 50k connections
 6. Beta: 50 brokers
 

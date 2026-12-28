@@ -1,15 +1,19 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useState } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { colors, radius, spacing } from '@/theme';
 
 interface Props {
   onSend: (text: string) => void;
   /** Har keystroke pe — parent throttle karta hai */
   onTyping?: (isTyping: boolean) => void;
+  /** Photo bhejne ka button (gallery) — na do to button nahi dikhta */
+  onAttach?: () => void;
+  /** Photo upload ho rahi hai — button pe spinner */
+  attaching?: boolean;
 }
 
-export function ChatInputBar({ onSend, onTyping }: Props) {
+export function ChatInputBar({ onSend, onTyping, onAttach, attaching = false }: Props) {
   const [text, setText] = useState('');
   const canSend = text.trim().length > 0;
 
@@ -22,6 +26,22 @@ export function ChatInputBar({ onSend, onTyping }: Props) {
 
   return (
     <View style={styles.bar}>
+      {onAttach && (
+        <Pressable
+          onPress={onAttach}
+          disabled={attaching}
+          style={({ pressed }) => [styles.attach, pressed && { opacity: 0.7 }]}
+          accessibilityRole="button"
+          accessibilityLabel="Send photo"
+          accessibilityState={{ busy: attaching, disabled: attaching }}
+        >
+          {attaching ? (
+            <ActivityIndicator color={colors.primary} />
+          ) : (
+            <Ionicons name="image-outline" size={24} color={colors.textMuted} />
+          )}
+        </Pressable>
+      )}
       <TextInput
         value={text}
         onChangeText={(t) => {
@@ -69,6 +89,14 @@ const styles = StyleSheet.create({
     paddingBottom: 12,
     fontSize: 16,
     color: colors.text,
+  },
+  attach: {
+    width: 46,
+    height: 46,
+    borderRadius: 23,
+    backgroundColor: colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   send: {
     width: 46,
